@@ -9,6 +9,7 @@ import dev.cubism.client.SeamClient;
 import dev.cubism.client.render.CubeSky;
 import dev.cubism.seam.SeamInteraction;
 import dev.cubism.cube.SeamLayout;
+import dev.cubism.time.CubeTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -49,12 +50,17 @@ public abstract class ClientLevelMixin {
 		return time <= 0 || !CubeSky.active() ? time : Math.round(time * (1.0F - CubeSky.fogClear()));
 	}
 
-	/** After the interpolation of the tick, see {@link CrossingCarts#coast} and {@link CrossingCarts#crossWhenThere}. */
-	@Inject(method = "tickNonPassenger", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;commonTick()V", shift = At.Shift.AFTER))
+	/** The client level keeps the time of vanilla without the local time of the cube. */
+	@Inject(method = "<init>", at = @At("TAIL"))
+	private void cubism$installCubeTime(CallbackInfo ci) {
+		CubeTime.install((ClientLevel) (Object) this);
+	}
+
+	/** After the interpolation of the tick, which a cart runs in its tick on the client, see {@link CrossingCarts#coast}. */
+	@Inject(method = "tickNonPassenger", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;tick()V", shift = At.Shift.AFTER))
 	private void cubism$coastCrossingCart(Entity entity, CallbackInfo ci) {
 		if (entity instanceof AbstractMinecart cart) {
 			CrossingCarts.coast(cart);
-			CrossingCarts.crossWhenThere(cart);
 		}
 	}
 
@@ -69,6 +75,6 @@ public abstract class ClientLevelMixin {
 			return inRange;
 		}
 		Vec3 shown = SeamInteraction.intoRegionOf(layout, entity.position(), player.getX(), player.getZ());
-		return ChunkPos.containing(BlockPos.containing(shown)).getChessboardDistance(player.chunkPosition()) <= this.serverSimulationDistance;
+		return new ChunkPos(BlockPos.containing(shown)).getChessboardDistance(player.chunkPosition()) <= this.serverSimulationDistance;
 	}
 }

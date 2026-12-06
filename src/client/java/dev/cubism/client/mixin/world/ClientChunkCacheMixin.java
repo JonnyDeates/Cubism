@@ -6,6 +6,8 @@ import dev.cubism.client.SeamClient;
 import dev.cubism.client.render.SeamRenderer;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -19,17 +21,19 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.lang.invoke.MethodHandles;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * Keeps the chunks of neighbor faces that the server sends across seams. They lie outside the square around the
  * player that vanilla stores, so vanilla would ignore them.
  */
 @Mixin(ClientChunkCache.class)
-public abstract class ClientChunkCacheMixin {
+public abstract class ClientChunkCacheMixin implements SeamChunkStorageAccess.Owner {
 	@Shadow @Final ClientLevel level;
+	/** The vanilla storage, which sets itself here, see {@link SeamChunkStorageAccess.Owner}. */
+	@Unique private SeamChunkStorageAccess cubism$storage;
 
 	// Section compile workers read chunks while the client thread adds and drops them. Keyed by cubism$key.
 	@Unique private final Map<Long, LevelChunk> seamChunks = new ConcurrentHashMap<>();
@@ -76,7 +80,7 @@ public abstract class ClientChunkCacheMixin {
 			LevelChunk chunk = access.cubism$detachIfSeam(index, x, z, this.storageRadius);
 			if (chunk != null) {
 				LoadTraceClient.count("chunk.toSeam");
-				this.seamChunks.put(cubism$key(chunk.getPos().pack()), chunk);
+				this.seamChunks.put(cubism$key(chunk.getPos().toLong()), chunk);
 				SeamRenderer.onChunkMovedToSeam(chunk.getPos());
 				SeamRenderer.onChunkLoaded(chunk.getPos());
 			}
@@ -85,7 +89,7 @@ public abstract class ClientChunkCacheMixin {
 		while (iterator.hasNext()) {
 			LevelChunk chunk = iterator.next();
 			ChunkPos pos = chunk.getPos();
-			if (!this.cubism$isSeamChunk(pos.x(), pos.z())) {
+			if (!this.cubism$isSeamChunk(pos.x, pos.z)) {
 				iterator.remove();
 				LoadTraceClient.count("chunk.toVanilla");
 				SeamRenderer.onChunkMovedToVanilla(pos);
@@ -95,18 +99,14 @@ public abstract class ClientChunkCacheMixin {
 		}
 	}
 
-	/**
-	 * The storage class is private, so neither a shadow nor a MixinExtras handler can name its type. This code runs
-	 * in ClientChunkCache after the merge, so its lookup has private access.
-	 */
+	@Override
+	public void cubism$setStorage(SeamChunkStorageAccess storage) {
+		this.cubism$storage = storage;
+	}
+
 	@Unique
 	private SeamChunkStorageAccess cubism$storage() {
-		try {
-			Class<?> type = Class.forName("net.minecraft.client.multiplayer.ClientChunkCache$Storage");
-			return (SeamChunkStorageAccess) MethodHandles.lookup().findGetter(ClientChunkCache.class, "storage", type).invoke((ClientChunkCache) (Object) this);
-		} catch (Throwable e) {
-			throw new IllegalStateException("Could not read the client chunk storage", e);
-		}
+		return this.cubism$storage;
 	}
 
 	@Unique
@@ -115,18 +115,18 @@ public abstract class ClientChunkCacheMixin {
 	}
 
 	@Inject(method = "replaceWithPacketData", at = @At("HEAD"), cancellable = true)
-	private void cubism$storeSeamChunk(int chunkX, int chunkZ, ClientboundLevelChunkPacketData data, CallbackInfoReturnable<LevelChunk> cir) {
+	private void cubism$storeSeamChunk(int chunkX, int chunkZ, FriendlyByteBuf buffer, CompoundTag heightmaps, Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> blockEntities, CallbackInfoReturnable<LevelChunk> cir) {
 		if (!this.cubism$isSeamChunk(chunkX, chunkZ)) {
 			return;
 		}
 		ChunkPos pos = new ChunkPos(chunkX, chunkZ);
 		LoadTraceClient.count("packet.seamStore");
-		LevelChunk chunk = this.seamChunks.get(cubism$key(pos.pack()));
+		LevelChunk chunk = this.seamChunks.get(cubism$key(pos.toLong()));
 		if (chunk == null) {
 			chunk = new LevelChunk(this.level, pos);
-			this.seamChunks.put(cubism$key(pos.pack()), chunk);
+			this.seamChunks.put(cubism$key(pos.toLong()), chunk);
 		}
-		chunk.replaceWithPacketData(chunkX, chunkZ, data);
+		chunk.replaceWithPacketData(buffer, heightmaps, blockEntities);
 		this.level.onChunkLoaded(pos);
 		if (SeamClient.SODIUM) {
 			dev.cubism.client.compat.sodium.SodiumLink.blockData(this.level, chunkX, chunkZ);
@@ -137,7 +137,7 @@ public abstract class ClientChunkCacheMixin {
 	}
 
 	@Inject(method = "replaceWithPacketData", at = @At("RETURN"))
-	private void cubism$remeshAcrossSeams(int chunkX, int chunkZ, ClientboundLevelChunkPacketData data, CallbackInfoReturnable<LevelChunk> cir) {
+	private void cubism$remeshAcrossSeams(int chunkX, int chunkZ, FriendlyByteBuf buffer, CompoundTag heightmaps, Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> blockEntities, CallbackInfoReturnable<LevelChunk> cir) {
 		SeamRenderer.markAcrossSeamsDirty(new ChunkPos(chunkX, chunkZ));
 	}
 
@@ -145,7 +145,7 @@ public abstract class ClientChunkCacheMixin {
 	private void cubism$getSeamChunk(int chunkX, int chunkZ, ChunkStatus status, boolean loadOrGenerate, CallbackInfoReturnable<LevelChunk> cir) {
 		// Not seamChunks.isEmpty() first: on a ConcurrentHashMap it sums the counters, which cost more than the test.
 		if (this.cubism$isSeamChunk(chunkX, chunkZ)) {
-			LevelChunk chunk = this.seamChunks.get(cubism$key(ChunkPos.pack(chunkX, chunkZ)));
+			LevelChunk chunk = this.seamChunks.get(cubism$key(ChunkPos.asLong(chunkX, chunkZ)));
 			if (chunk != null) {
 				cir.setReturnValue(chunk);
 			}
@@ -154,7 +154,7 @@ public abstract class ClientChunkCacheMixin {
 
 	@Inject(method = "drop", at = @At("HEAD"))
 	private void cubism$dropSeamChunk(ChunkPos pos, CallbackInfo ci) {
-		LevelChunk chunk = this.seamChunks.remove(cubism$key(pos.pack()));
+		LevelChunk chunk = this.seamChunks.remove(cubism$key(pos.toLong()));
 		LoadTraceClient.count(chunk != null ? "drop.seamStore" : "drop.vanillaStore");
 		if (chunk != null) {
 			this.level.unload(chunk);

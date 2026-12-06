@@ -14,4 +14,12 @@ public interface SeamChunkStorageAccess {
 	void cubism$attach(LevelChunk chunk);
 
 	int cubism$slotCount();
+
+	/**
+	 * The client chunk cache, which learns its storage from the storage itself: the storage class is package private,
+	 * so no shadow can name its type, and the name of the field differs at run time outside development.
+	 */
+	interface Owner {
+		void cubism$setStorage(SeamChunkStorageAccess storage);
+	}
 }
