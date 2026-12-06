@@ -4,6 +4,7 @@ import dev.cubism.worldgen.FlatDensitySampler;
 import dev.cubism.worldgen.SeamDensity;
 import dev.cubism.cube.SeamLayout;
 import dev.cubism.worldgen.SeamRandomState;
+import net.fabricmc.fabric.impl.biome.MultiNoiseSamplerHooks;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
@@ -58,6 +59,7 @@ public abstract class RandomStateMixin implements SeamRandomState {
 		DensityFunction.Visitor unwrap = fn -> fn instanceof DensityFunctions.HolderHolder holder ? holder.function().value()
 			: fn instanceof DensityFunctions.MarkerOrMarked marker ? marker.wrapped()
 			: fn;
+		Climate.Sampler old = this.sampler;
 		this.sampler = new Climate.Sampler(
 			router.temperature().mapAll(unwrap),
 			router.vegetation().mapAll(unwrap),
@@ -65,8 +67,12 @@ public abstract class RandomStateMixin implements SeamRandomState {
 			router.erosion().mapAll(unwrap),
 			router.depth().mapAll(unwrap),
 			router.ridges().mapAll(unwrap),
-			this.sampler.spawnTarget()
+			old.spawnTarget()
 		);
+		// The biome API of Fabric sets the seed on the sampler that the constructor builds, and reads it again in NoiseChunk.
+		if ((Object) old instanceof MultiNoiseSamplerHooks oldHooks && (Object) this.sampler instanceof MultiNoiseSamplerHooks hooks) {
+			hooks.fabric_setSeed(oldHooks.fabric_getSeed());
+		}
 	}
 
 	@Override
