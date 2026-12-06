@@ -9,7 +9,7 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,17 +32,17 @@ public abstract class ParticleMixin implements SeamParticle {
 
 	@WrapOperation(
 		method = "move",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;collideBoundingBox(Lnet/minecraft/world/phys/shapes/CollisionContext;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Lnet/minecraft/world/level/Level;Ljava/util/List;)Lnet/minecraft/world/phys/Vec3;")
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;collideBoundingBox(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Lnet/minecraft/world/level/Level;Ljava/util/List;)Lnet/minecraft/world/phys/Vec3;")
 	)
 	private Vec3 cubism$smokeInOwnRegion(
-		CollisionContext context, Vec3 movement, AABB box, Level level, List<AABB> colliders, Operation<Vec3> original
+		Entity entity, Vec3 movement, AABB box, Level level, List<VoxelShape> colliders, Operation<Vec3> original
 	) {
 		if (!((Object) this instanceof CampfireSmokeParticle)) {
-			return original.call(context, movement, box, level, colliders);
+			return original.call(entity, movement, box, level, colliders);
 		}
 		SeamInteraction.SMOKE_COLLISION.set(Boolean.TRUE);
 		try {
-			return original.call(context, movement, box, level, colliders);
+			return original.call(entity, movement, box, level, colliders);
 		} finally {
 			SeamInteraction.SMOKE_COLLISION.set(Boolean.FALSE);
 		}

@@ -1,9 +1,9 @@
 package dev.cubism.client.mixin.sky;
 
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.cubism.client.SeamClient;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,16 +18,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(Lighting.class)
 public abstract class LightingMixin {
-	@Shadow @Final private static Vector3fc DIFFUSE_LIGHT_0;
-	@Shadow @Final private static Vector3fc DIFFUSE_LIGHT_1;
+	@Shadow @Final private static Vector3f DIFFUSE_LIGHT_0;
+	@Shadow @Final private static Vector3f DIFFUSE_LIGHT_1;
 
-	@Shadow
-	private void updateBuffer(Lighting.Entry entry, Vector3fc light0, Vector3fc light1) {}
-
-	@Inject(method = "setupFor", at = @At("HEAD"))
-	private void cubism$turnLevelLights(Lighting.Entry entry, CallbackInfo ci) {
-		if (entry == Lighting.Entry.LEVEL && SeamClient.layout != null) {
-			this.updateBuffer(entry, SeamClient.lightFrame.transform(DIFFUSE_LIGHT_0, new Vector3f()), SeamClient.lightFrame.transform(DIFFUSE_LIGHT_1, new Vector3f()));
+	@Inject(method = "setupLevel", at = @At("HEAD"), cancellable = true)
+	private static void cubism$turnLevelLights(CallbackInfo ci) {
+		if (SeamClient.layout != null) {
+			RenderSystem.setupLevelDiffuseLighting(SeamClient.lightFrame.transform(DIFFUSE_LIGHT_0, new Vector3f()), SeamClient.lightFrame.transform(DIFFUSE_LIGHT_1, new Vector3f()));
+			ci.cancel();
 		}
 	}
 }

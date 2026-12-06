@@ -1,15 +1,11 @@
 package dev.cubism.client.render;
 
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.cubism.client.SeamClient;
 import dev.cubism.worldgen.PlanetMap;
 import dev.cubism.cube.SeamLayout;
@@ -19,9 +15,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.LoggerFactory;
@@ -29,21 +25,10 @@ import org.slf4j.LoggerFactory;
 /**
  * The cube from space as a coarse mesh, for where the levels of detail draw nothing and for a game without them. The
  * heights and colors come from the server ({@link PlanetMap}). Each node sits on the rounded cube surface, pushed out
- * along its normal by the height of the ground, so the faces meet at the diagonals without a gap.
+ * along its normal by the height of the ground, so the faces meet at the diagonals without a gap. It draws in the sky
+ * pass, after the sun and the moon, with the planet shader of {@link CubeSky}.
  */
 public final class PlanetView {
-	/** In the sky pass, drawn after the stars and before the air. */
-	static final RenderPipeline PIPELINE = RenderPipelines.register(
-		RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
-			.withLocation(ResourceLocation.fromNamespaceAndPath("cubism", "pipeline/planet"))
-			.withVertexShader(ResourceLocation.fromNamespaceAndPath("cubism", "core/planet"))
-			.withFragmentShader(ResourceLocation.fromNamespaceAndPath("cubism", "core/planet"))
-			.withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
-			.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-			.build()
-	);
-
 	/** Blocks that each column top sits under the lowest of its nodes. */
 	private static final int SINK = 6;
 
@@ -60,10 +45,8 @@ public final class PlanetView {
 	private static @Nullable DynamicTexture texture;
 
 	private static byte @Nullable [] data;
-	private static @Nullable GpuBuffer mesh;
-	private static int vertices;
-	private static final int[] faceStart = new int[SeamLayout.FACES.length];
-	private static final int[] faceCount = new int[SeamLayout.FACES.length];
+	private static final @Nullable VertexBuffer[] meshes = new VertexBuffer[SeamLayout.FACES.length];
+	private static boolean built;
 	private static @Nullable SeamLayout builtFor;
 
 	private PlanetView() {}
@@ -75,14 +58,14 @@ public final class PlanetView {
 	}
 
 	public static void close() {
-		if (mesh != null) {
-			if (!mesh.isClosed()) {
-				mesh.close();
+		for (int face = 0; face < meshes.length; face++) {
+			if (meshes[face] != null) {
+				meshes[face].close();
+				meshes[face] = null;
 			}
-			mesh = null;
 		}
+		built = false;
 		builtFor = null;
-		vertices = 0;
 	}
 
 	public static void clear() {
@@ -90,33 +73,26 @@ public final class PlanetView {
 		data = null;
 	}
 
-	/** The mesh buffer, built when the data or the layout is new. Null while the server has not sent the map. */
-	static @Nullable GpuBuffer mesh() {
+	/** True when the mesh is built. False while the server has not sent the map. */
+	static boolean ready() {
 		prepare();
-		return mesh != null && !mesh.isClosed() ? mesh : null;
+		return built;
+	}
+
+	/** The mesh of a face, or null when it has none. */
+	static @Nullable VertexBuffer mesh(int face) {
+		return meshes[face];
 	}
 
 	/** Builds the mesh and the texture when the data or the layout is new. */
 	static void prepare() {
 		SeamLayout layout = SeamClient.layout;
-		if (data == null || layout == null || (mesh != null && !mesh.isClosed() && builtFor == layout)) {
+		if (data == null || layout == null || (built && builtFor == layout)) {
 			return;
 		}
 		close();
 		build(layout, data);
 		builtFor = layout;
-	}
-
-	static int vertices() {
-		return vertices;
-	}
-
-	static int faceStart(int face) {
-		return faceStart[face];
-	}
-
-	static int faceCount(int face) {
-		return faceCount[face];
 	}
 
 	/** Cells are columns: a flat top at one height, and a wall on each side where the next cell is lower. */
@@ -178,11 +154,11 @@ public final class PlanetView {
 				}
 			}
 		}
-		try (ByteBufferBuilder buffer = new ByteBufferBuilder(1 << 20)) {
-			BufferBuilder builder = new BufferBuilder(buffer, PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-			int total = 0;
+		{
 			for (int face = 0; face < faces; face++) {
-				faceStart[face] = total;
+				// Each face has its own buffer, so that the faces draw from the farthest to the nearest.
+				BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+				int total = 0;
 				for (int i = 0; i < cells; i++) {
 					for (int j = 0; j < cells; j++) {
 						int height = top[face][i * cells + j];
@@ -212,12 +188,23 @@ public final class PlanetView {
 						}
 					}
 				}
-				faceCount[face] = total - faceStart[face];
+				VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+				buffer.bind();
+				if (total > 0) {
+					buffer.upload(builder.buildOrThrow());
+				} else {
+					MeshData empty = builder.build();
+					if (empty != null) {
+						empty.close();
+					}
+				}
+				VertexBuffer.unbind();
+				meshes[face] = total > 0 ? buffer : null;
+				if (total == 0) {
+					buffer.close();
+				}
 			}
-			try (MeshData data = builder.buildOrThrow()) {
-				mesh = RenderSystem.getDevice().createBuffer(() -> "Cube planet", 32, data.vertexBuffer());
-				vertices = total;
-			}
+			built = true;
 		}
 	}
 
@@ -225,7 +212,7 @@ public final class PlanetView {
 		int cells = PlanetMap.CELLS;
 		DynamicTexture target = texture;
 		if (target == null) {
-			target = new DynamicTexture(() -> "Cube planet columns", cells * SeamLayout.FACES.length, cells + 1, false);
+			target = new DynamicTexture(cells * SeamLayout.FACES.length, cells + 1, false);
 			Minecraft.getInstance().getTextureManager().register(TEXTURE, target);
 			texture = target;
 		}
@@ -243,12 +230,12 @@ public final class PlanetView {
 					int y = texel(c[axis == 2 ? 1 : 2], radius);
 					int height = top[face][i * cells + j];
 					highest = Math.max(highest, height);
-					target.getPixels().setPixel(x, y, packed(height, nodeCold[face][i * (cells + 1) + j]));
+					target.getPixels().setPixelRGBA(x, y, FastColor.ABGR32.fromArgb32(packed(height, nodeCold[face][i * (cells + 1) + j])));
 				}
 			}
 		}
-		target.getPixels().setPixel(0, cells, packed(layout.edgeRounding(), false));
-		target.getPixels().setPixel(1, cells, packed(highest, false));
+		target.getPixels().setPixelRGBA(0, cells, FastColor.ABGR32.fromArgb32(packed(layout.edgeRounding(), false)));
+		target.getPixels().setPixelRGBA(1, cells, FastColor.ABGR32.fromArgb32(packed(highest, false)));
 		target.upload();
 		int cold = 0;
 		for (boolean[] face : nodeCold) {
