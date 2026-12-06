@@ -7,6 +7,8 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.server.level.ChunkHolder;
+import net.minecraft.server.level.ChunkLevel;
+import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,15 +30,17 @@ public record SeamTrackingView(
 	ChunkTrackingView.Positioned base, int regionMinX, int regionMaxX, int regionMinZ, int regionMaxZ, LongSet seamChunks, LongSet nearSeamChunks, LongSet simulatedSeamChunks
 ) implements ChunkTrackingView {
 	public static final int REFRESH_TICKS = 20;
+	private static final int SEAM_TICKET_LEVEL = ChunkLevel.byStatus(FullChunkStatus.FULL) - 1;
 
 	/**
-	 * Radius 1 gives the chunk the block-ticking level. ChunkMap sends a chunk to players only when it reaches that
-	 * level. Entities tick only at the entity-ticking level, which needs radius 2.
+	 * The block-ticking level is the one at which ChunkMap sends a chunk to players. The seam ticket goes to the
+	 * DistanceManager alone, as a region ticket would also tick the chunk, which 1.21.1 cannot keep apart by flags.
+	 * Entities tick only at the entity-ticking level, which needs a region ticket of radius 2.
 	 */
 	public void addTickets(ServerLevel level, ServerPlayer player) {
 		for (long chunk : this.nearSeamChunks) {
 			ChunkPos pos = new ChunkPos(chunk);
-			level.getChunkSource().addRegionTicket(CubismMod.SEAM_TICKET, pos, 1, pos);
+			level.getChunkSource().chunkMap.getDistanceManager().addTicket(CubismMod.SEAM_TICKET, pos, SEAM_TICKET_LEVEL, pos);
 		}
 		LongSet reached = this.seamChunks;
 		int loaded = this.loadedRings(level);
@@ -48,7 +52,7 @@ public record SeamTrackingView(
 		for (long chunk : this.seamChunks) {
 			if (reached.contains(chunk)) {
 				ChunkPos pos = new ChunkPos(chunk);
-				level.getChunkSource().addRegionTicket(CubismMod.SEAM_TICKET, pos, 1, pos);
+				level.getChunkSource().chunkMap.getDistanceManager().addTicket(CubismMod.SEAM_TICKET, pos, SEAM_TICKET_LEVEL, pos);
 			}
 		}
 		for (long chunk : this.simulatedSeamChunks) {

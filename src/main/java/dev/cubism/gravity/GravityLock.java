@@ -3,6 +3,7 @@ package dev.cubism.gravity;
 import dev.cubism.CubismMod;
 import net.fabricmc.fabric.api.item.v1.DefaultItemComponentEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.registry.FabricBrewingRecipeRegistryBuilder;
 import dev.cubism.cube.SeamLayout;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
@@ -31,6 +32,7 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SmithingTemplateItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -85,6 +87,11 @@ public final class GravityLock {
 		DefaultItemComponentEvents.MODIFY.register(context -> context.modify(HEAVY_UPGRADE_TEMPLATE, builder -> builder.set(DataComponents.RARITY, Rarity.UNCOMMON)));
 		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> entries.addAfter(Items.TURTLE_HELMET, HEAVY_BOOTS));
 		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(entries -> entries.addAfter(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, HEAVY_UPGRADE_TEMPLATE));
+		// 1.21.1 has no brewing recipes in data packs. The splash and lingering forms follow from the vanilla container mixes.
+		FabricBrewingRecipeRegistryBuilder.BUILD.register(builder -> {
+			builder.addMix(Potions.AWKWARD, Items.SHULKER_SHELL, STEADFAST_POTION);
+			builder.addMix(STEADFAST_POTION, Items.REDSTONE, LONG_STEADFAST_POTION);
+		});
 	}
 
 	private static Component templateText(String part) {

@@ -2,7 +2,7 @@
 	"required": true,
 	"package": "dev.cubism.compat.lithostitched.mixin",
 	"plugin": "dev.cubism.compat.CompatMixinPlugin",
-	"compatibilityLevel": "JAVA_25",
+	"compatibilityLevel": "JAVA_21",
 	"mixins": [
 		"StructurePoolGeneratorMixin"
 	],
