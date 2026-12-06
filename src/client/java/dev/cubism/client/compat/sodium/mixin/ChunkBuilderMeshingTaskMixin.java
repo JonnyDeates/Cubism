@@ -22,7 +22,8 @@ public abstract class ChunkBuilderMeshingTaskMixin {
 		method = "execute",
 		at = @At(
 			value = "INVOKE",
-			target = "Lnet/caffeinemc/mods/sodium/client/world/LevelSlice;getBlockState(III)Lnet/minecraft/world/level/block/state/BlockState;"
+			target = "Lnet/caffeinemc/mods/sodium/client/world/LevelSlice;getBlockState(III)Lnet/minecraft/world/level/block/state/BlockState;",
+			remap = true
 		)
 	)
 	private BlockState cubism$skipOutsideWedge(LevelSlice slice, int x, int y, int z, Operation<BlockState> original) {

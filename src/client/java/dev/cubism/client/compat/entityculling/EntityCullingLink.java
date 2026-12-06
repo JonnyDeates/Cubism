@@ -1,8 +1,6 @@
 package dev.cubism.client.compat.entityculling;
 
-import dev.tr7zw.entityculling.EntityCullingModBase;
 import dev.tr7zw.entityculling.access.Cullable;
-import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.entity.Entity;
 
 /** Calls into Entity Culling. Only reached when Entity Culling is installed. */
@@ -20,15 +18,11 @@ public final class EntityCullingLink {
 		cullable.setCulled(false);
 	}
 
-	/** Runs {@code extract} with no view check of Entity Culling, which it skips when it has no frustum. */
+	/**
+	 * Runs {@code extract} with no view check of Entity Culling. The version for 1.21.1 has no view check of its own,
+	 * only the trace, which {@code CullTaskMixin} keeps off the entities of other faces.
+	 */
 	public static void withoutFrustum(Runnable extract) {
-		EntityCullingModBase mod = EntityCullingModBase.instance;
-		Frustum frustum = mod.frustum;
-		mod.frustum = null;
-		try {
-			extract.run();
-		} finally {
-			mod.frustum = frustum;
-		}
+		extract.run();
 	}
 }

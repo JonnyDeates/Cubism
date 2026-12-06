@@ -7,10 +7,9 @@
 		"ChunkBuilderMeshingTaskMixin",
 		"ChunkTrackerMixin",
 		"DefaultChunkRendererMixin",
+		"DefaultShaderInterfaceMixin",
 		"LevelSliceMixin",
-		"RenderSectionManagerMixin",
-		"ShaderChunkRendererMixin",
-		"ShaderManagerMixin",
+		"ShaderLoaderMixin",
 		"SodiumWorldRendererMixin",
 		"ViewportAccessor"
 	],

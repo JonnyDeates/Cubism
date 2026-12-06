@@ -7,11 +7,10 @@
 		"IrisCelestialUniformsMixin",
 		"IrisCrossingMatrixMixin",
 		"IrisCrossingPositionMixin",
-		"IrisExtendedShaderMixin",
 		"IrisIncludeGraphMixin",
 		"IrisShadowMatricesMixin",
 		"IrisShaderPackMixin",
-		"IrisShadowRendererMixin"
+		"IrisSodiumShaderMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

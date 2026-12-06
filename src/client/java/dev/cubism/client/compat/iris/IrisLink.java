@@ -1,14 +1,13 @@
 package dev.cubism.client.compat.iris;
 
-import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
-import net.caffeinemc.mods.sodium.client.render.chunk.UniformBufferManager;
-import net.irisshaders.iris.mixinterface.ShadowRenderListAccess;
 import net.irisshaders.iris.shadows.ShadowRenderingState;
+import net.irisshaders.iris.uniforms.CapturedRenderingState;
+import net.minecraft.client.Minecraft;
 
 /**
- * Iris swaps the render lists and the uniform buffer of the manager that Sodium holds into a shadow set while it renders
- * shadows. The managers of the other faces need the same swap, or the shadow pass would overwrite their lists.
- * Only load this class when Iris is present.
+ * Calls into Iris. Iris keeps a shadow set of render lists in every Sodium section manager and picks it while it renders
+ * shadows, so the managers of the other faces keep their own lists apart without help. Only load this class when Iris
+ * is present.
  */
 public final class IrisLink {
 	private IrisLink() {}
@@ -17,21 +16,8 @@ public final class IrisLink {
 		return ShadowRenderingState.areShadowsCurrentlyBeingRendered();
 	}
 
-	/** Both calls of Iris do nothing when the manager is already in the wanted state. */
-	public static void setShadowScope(RenderSectionManager[] managers, UniformBufferManager[] uniforms, boolean shadow) {
-		for (int f = 0; f < managers.length; f++) {
-			if (managers[f] == null) {
-				continue;
-			}
-			ShadowRenderListAccess lists = (ShadowRenderListAccess) managers[f];
-			ShadowRenderListAccess buffer = (ShadowRenderListAccess) uniforms[f];
-			if (shadow) {
-				lists.iris$beginShadowRenderListScope();
-				buffer.iris$beginShadowRenderListScope();
-			} else {
-				lists.iris$endShadowRenderListScope();
-				buffer.iris$endShadowRenderListScope();
-			}
-		}
+	/** The angle of the sun that Iris redoes the visible sections of the shadow pass for when it changes. */
+	public static float sunAngle() {
+		return Minecraft.getInstance().level.getSunAngle(CapturedRenderingState.INSTANCE.getTickDelta());
 	}
 }
