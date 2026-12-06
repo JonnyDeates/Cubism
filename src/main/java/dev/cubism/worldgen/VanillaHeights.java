@@ -17,7 +17,6 @@ import org.jetbrains.annotations.Nullable;
 public interface VanillaHeights {
 	int MIN_Y = -64;
 	int TOP_Y = 319;
-	int SEA_LEVEL = 63;
 
 	/** Implemented on {@link WorldGenerationContext}: the overworld cube of its generator, or null. */
 	@Nullable SeamLayout cubism$layout();
@@ -63,7 +62,6 @@ public interface VanillaHeights {
 			case VerticalAnchor.Absolute(int y) -> y;
 			case VerticalAnchor.AboveBottom(int offset) -> MIN_Y + offset;
 			case VerticalAnchor.BelowTop(int offset) -> TOP_Y - offset;
-			case VerticalAnchor.RelativeToSeaLevel(int offset) -> SEA_LEVEL + offset;
 			default -> null;
 		};
 	}

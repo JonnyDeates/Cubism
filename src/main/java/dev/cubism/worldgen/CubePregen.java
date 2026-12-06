@@ -2,6 +2,8 @@ package dev.cubism.worldgen;
 
 import dev.cubism.cube.SeamLayout;
 import dev.cubism.mixin.tracking.ChunkMapAccessor;
+import dev.cubism.mixin.worldgen.ChunkMapInvoker;
+import dev.cubism.mixin.worldgen.ChunkStorageAccessor;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -31,7 +33,7 @@ public final class CubePregen {
 	 * plants, only when a chunk starts to tick. At full level that work stays in the chunk and runs when a player first
 	 * comes near, which makes the first visit slow.
 	 */
-	public static final TicketType TICKET = new TicketType(0L, TicketType.FLAG_LOADING);
+	public static final TicketType<ChunkPos> TICKET = TicketType.create("cubism_pregen", Comparator.comparingLong(ChunkPos::toLong));
 	private static final int TICKET_RADIUS = 1;
 	/** Chunks with a ticket at one time. A whole Tiny cube took 88 s with 96, 93 s with 192, 98 s with 48 and 139 s with 512. */
 	private static final int IN_FLIGHT = 96;
@@ -113,7 +115,7 @@ public final class CubePregen {
 	 */
 	public static Vec3i[] viewAxes(Direction spawnFace) {
 		Vec3i n = spawnFace.getNormal();
-		Vec3i a = Arrays.stream(Direction.values()).map(Direction::getUnitVec3i)
+		Vec3i a = Arrays.stream(Direction.values()).map(Direction::getNormal)
 			.filter(axis -> axis.getX() * n.getX() + axis.getY() * n.getY() + axis.getZ() * n.getZ() == 0).findFirst().orElseThrow();
 		return new Vec3i[] {a, a.cross(n)};
 	}
@@ -231,10 +233,11 @@ public final class CubePregen {
 	public boolean tick() {
 		ServerChunkCache chunks = this.level.getChunkSource();
 		ChunkMapAccessor chunkMap = (ChunkMapAccessor) chunks.chunkMap;
+		ChunkMapInvoker holders = (ChunkMapInvoker) chunks.chunkMap;
 		this.inFlight.removeIf(pos -> {
-			ChunkHolder holder = chunks.chunkMap.getUpdatingChunkIfPresent(pos.toLong());
+			ChunkHolder holder = holders.cubism$getUpdatingChunkIfPresent(pos.toLong());
 			if (holder != null && holder.getTickingChunk() != null) {
-				chunks.removeTicketWithRadius(TICKET, pos, TICKET_RADIUS);
+				chunks.removeRegionTicket(TICKET, pos, TICKET_RADIUS, pos);
 				Progress tracked = progress;
 				if (tracked != null) {
 					tracked.markFull(pos);
@@ -246,7 +249,7 @@ public final class CubePregen {
 			return false;
 		});
 		this.unloading.removeIf(pos -> {
-			if (chunks.chunkMap.getUpdatingChunkIfPresent(pos.toLong()) == null && !chunkMap.cubism$pendingUnloads().containsKey(pos.toLong())) {
+			if (holders.cubism$getUpdatingChunkIfPresent(pos.toLong()) == null && !chunkMap.cubism$pendingUnloads().containsKey(pos.toLong())) {
 				this.done++;
 				return true;
 			}
@@ -254,7 +257,7 @@ public final class CubePregen {
 		});
 		while (this.inFlight.size() < IN_FLIGHT && this.next < this.order.length) {
 			ChunkPos pos = new ChunkPos(this.order[this.next++]);
-			chunks.addTicketWithRadius(TICKET, pos, TICKET_RADIUS);
+			chunks.addRegionTicket(TICKET, pos, TICKET_RADIUS, pos);
 			this.inFlight.add(pos);
 		}
 		chunks.tick(() -> true, false);
@@ -265,7 +268,7 @@ public final class CubePregen {
 		// Chunks still waiting for their save held the server after this, and the chunk loads of the first player
 		// waited behind them.
 		if (this.written == null) {
-			this.written = chunks.chunkMap.synchronize(true);
+			this.written = ((ChunkStorageAccessor) chunks.chunkMap).cubism$worker().synchronize(true);
 		}
 		return this.written.isDone();
 	}
@@ -305,14 +308,15 @@ public final class CubePregen {
 				return;
 			}
 			this.lastPoll = now;
-			ServerChunkCache chunks = this.level.getChunkSource();
+			ChunkMapInvoker holders = (ChunkMapInvoker) this.level.getChunkSource().chunkMap;
 			int minZ = Math.floorDiv(-this.layout.spacing / 2, 16);
 			for (int face = 0; face < this.status.length; face++) {
 				int minX = Math.floorDiv(this.layout.offsetX(face) - this.layout.spacing / 2, 16);
 				byte[] faceStatus = this.status[face];
 				for (int i = 0; i < this.side; i++) {
 					for (int j = 0; j < this.side; j++) {
-						ChunkStatus latest = chunks.chunkMap.getLatestStatus(ChunkPos.asLong(minX + i, minZ + j));
+						ChunkHolder holder = holders.cubism$getVisibleChunkIfPresent(ChunkPos.asLong(minX + i, minZ + j));
+						ChunkStatus latest = holder == null ? null : holder.getLatestStatus();
 						if (latest != null) {
 							int index = i * this.side + j;
 							faceStatus[index] = (byte) Math.max(faceStatus[index], latest.getIndex() + 1);
