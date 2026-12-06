@@ -3,40 +3,41 @@ package dev.cubism.client.gui;
 import dev.cubism.worldgen.FlatLayers;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.cubism.worldgen.CubeBiomeMap;
 import dev.cubism.core.CoreCavern;
 import dev.cubism.cube.CubePlanetMath;
 import dev.cubism.cube.SeamLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.ARGB;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.Util;
 import net.minecraft.world.level.biome.Biome;
 import org.joml.Matrix3f;
-import org.joml.Matrix3x2f;
-import org.joml.Matrix3x2fc;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jetbrains.annotations.Nullable;
@@ -93,7 +94,7 @@ final class CubePreviewWidget extends AbstractWidget {
 	static {
 		for (int i = 0; i < LABEL_FACES.length; i++) {
 			DIRECTION_LABELS[i] = Component.translatable("cubism.customize.preview." + LABEL_FACES[i].getSerializedName());
-			DIRECTION_AXES[i] = vector(LABEL_FACES[i].getUnitVec3i());
+			DIRECTION_AXES[i] = vector(LABEL_FACES[i].getNormal());
 		}
 	}
 	/** Where the selected face turns to: toward the viewer, and a little up so that its top edge shows. */
@@ -330,13 +331,13 @@ final class CubePreviewWidget extends AbstractWidget {
 	}
 
 	@Override
-	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float a) {
 		long now = Util.getMillis();
 		this.advance(now, this.lastFrame == 0L ? 0L : Math.min(now - this.lastFrame, 100L));
 		this.lastFrame = now;
 		CubeBiomeMap map = this.map;
 		if (map == null) {
-			graphics.centeredText(Minecraft.getInstance().font, this.placeholder, this.getX() + this.width / 2, this.getY() + this.height / 2 - 4, -1);
+			graphics.drawCenteredString(Minecraft.getInstance().font, this.placeholder, this.getX() + this.width / 2, this.getY() + this.height / 2 - 4, -1);
 			return;
 		}
 		boolean cut = this.mined >= 1.0F && this.cutBlend >= 1.0F;
@@ -351,7 +352,7 @@ final class CubePreviewWidget extends AbstractWidget {
 		Holder<Biome> hovered = null;
 		for (int face = 0; face < SeamLayout.FACES.length; face++) {
 			Holder<Biome>[] cells = map.surface[face];
-			Vector3f normal = view.transform(vector(SeamLayout.FACES[face].getUnitVec3i()));
+			Vector3f normal = view.transform(vector(SeamLayout.FACES[face].getNormal()));
 			// The face plane lies at a distance of 1 from the center.
 			if (cells[0] == null || normal.z * EYE_DISTANCE <= 1.0F) {
 				continue;
@@ -391,24 +392,19 @@ final class CubePreviewWidget extends AbstractWidget {
 			}
 			if (hoveredRing >= 0) {
 				hovered = null;
-				graphics.requestCursor(CursorTypes.RESIZE_ALL);
 			}
 		}
-		ScreenRectangle area = new ScreenRectangle(this.getX(), this.getY(), this.width, this.height);
-		ScreenRectangle scissor = graphics.scissorStack.peek();
-		graphics.guiRenderState.addGuiElement(new QuadsRenderState(
-			new Matrix3x2f(graphics.pose()), quads, colors, count, scissor, scissor != null ? scissor.intersection(area) : area
-		));
+		drawQuads(graphics, quads, colors, count);
 		if (this.mined > 0.0F && this.mined < 1.0F) {
-			this.extractCracks(graphics, view, scissor != null ? scissor.intersection(area) : area);
+			this.drawCracks(graphics, view);
 		}
 		if (cut) {
-			this.extractRingLabels(graphics, view, hoveredRing);
+			this.drawRingLabels(graphics, view, hoveredRing);
 		}
-		this.extractPins(graphics, view);
+		this.drawPins(graphics, view);
 		// The layer view has no labels, so that they do not cover the ring labels.
 		if (this.showDirections && this.cutBlend <= 0.0F) {
-			this.extractDirectionMarkers(graphics, view, mouseX, mouseY);
+			this.drawDirectionMarkers(graphics, view, mouseX, mouseY);
 		}
 		if (this.loading) {
 			Font font = Minecraft.getInstance().font;
@@ -416,15 +412,17 @@ final class CubePreviewWidget extends AbstractWidget {
 			int y = this.getY() + this.height / 2;
 			int half = font.width(this.placeholder) / 2 + 4;
 			graphics.fill(x - half, y - 7, x + half, y + 7, 0xA0000000);
-			graphics.centeredText(font, this.placeholder, x, y - 4, -1);
+			graphics.drawCenteredString(font, this.placeholder, x, y - 4, -1);
 		}
-		if (hovered != null) {
-			graphics.setTooltipForNextFrame(BiomeColors.name(hovered), mouseX, mouseY);
+		Screen screen = Minecraft.getInstance().screen;
+		if (hovered != null && screen != null) {
+			// The screen draws it after the widgets, so the icons over the preview do not cover it.
+			screen.setTooltipForNextRenderPass(BiomeColors.name(hovered));
 		}
 		if (cut && this.radiusBlocks > CubePlanetMath.MAX_CRUST_DEPTH) {
 			Font font = Minecraft.getInstance().font;
 			Component note = Component.translatable("cubism.customize.layers.scale");
-			graphics.text(font, note, this.getX() + this.width - font.width(note) - 3, this.getY() + this.height - 11, 0x90FFFFFF);
+			graphics.drawString(font, note, this.getX() + this.width - font.width(note) - 3, this.getY() + this.height - 11, 0x90FFFFFF, false);
 		}
 	}
 
@@ -434,7 +432,7 @@ final class CubePreviewWidget extends AbstractWidget {
 
 	/** Whether the middle of a cell of a face lies in the octant that the layer view cuts out. */
 	private static boolean inCut(int face, int side, int s, int t) {
-		Vec3i n = SeamLayout.FACES[face].getUnitVec3i();
+		Vec3i n = SeamLayout.FACES[face].getNormal();
 		Vec3i[] axes = CubeBiomeMap.axes(face);
 		float u = -1.0F + (s + 0.5F) * 2.0F / side;
 		float v = -1.0F + (t + 0.5F) * 2.0F / side;
@@ -475,7 +473,7 @@ final class CubePreviewWidget extends AbstractWidget {
 	 * The knob on the top corner of each ring, and the name and depth of each ring beside it. The core also says how wide
 	 * it is, since on a large cube the cut does not show it to size, and when it makes chunks slower to generate.
 	 */
-	private void extractRingLabels(GuiGraphicsExtractor graphics, Matrix3f view, int activeRing) {
+	private void drawRingLabels(GuiGraphics graphics, Matrix3f view, int activeRing) {
 		Font font = Minecraft.getInstance().font;
 		int coreLabel = Integer.MAX_VALUE;
 		for (int ring = 1; ring >= 0; ring--) {
@@ -494,16 +492,16 @@ final class CubePreviewWidget extends AbstractWidget {
 			// The deepslate ring is the outer one, so its label goes over the label of the core when they meet.
 			int labelY = Math.min(y - 4, coreLabel - 10);
 			coreLabel = labelY;
-			graphics.text(font, label, x + KNOB + 4, labelY, ring == activeRing ? 0xFFFFFFFF : 0xC0FFFFFF, true);
+			graphics.drawString(font, label, x + KNOB + 4, labelY, ring == activeRing ? 0xFFFFFFFF : 0xC0FFFFFF, true);
 			// A core under the default column makes every chunk generate a deeper column.
 			if (ring == 1 && this.coreDepth > CubePlanetMath.CRUST_THICKNESS) {
-				graphics.text(font, Component.translatable("cubism.customize.layers.slower"), x + KNOB + 4, labelY + 10, 0x90FFFFFF, true);
+				graphics.drawString(font, Component.translatable("cubism.customize.layers.slower"), x + KNOB + 4, labelY + 10, 0x90FFFFFF, true);
 			}
 		}
 	}
 
 	/** The crack of the mining stage on the three outer quadrants of the octant, as if the octant were one block. */
-	private void extractCracks(GuiGraphicsExtractor graphics, Matrix3f view, ScreenRectangle bounds) {
+	private void drawCracks(GuiGraphics graphics, Matrix3f view) {
 		int stage = Math.min(CRACK_STAGES - 1, (int) (this.mined * CRACK_STAGES));
 		// The GUI maps textures without perspective, so one quad per face bends the crack along its diagonal. A quad per
 		// texel keeps the bend under a texel.
@@ -535,11 +533,7 @@ final class CubePreviewWidget extends AbstractWidget {
 				}
 			}
 		}
-		ScreenRectangle scissor = graphics.scissorStack.peek();
-		var texture = Minecraft.getInstance().getTextureManager().getTexture(CRACKS[stage]);
-		graphics.guiRenderState.addGuiElement(new CrackRenderState(
-			new Matrix3x2f(graphics.pose()), Arrays.copyOf(quads, count * 8), Arrays.copyOf(uvs, count * 8), TextureSetup.singleTexture(texture.getTextureView(), texture.getSampler()), scissor, bounds
-		));
+		drawTexturedQuads(graphics, CRACKS[stage], quads, uvs, count);
 	}
 
 	/**
@@ -564,14 +558,14 @@ final class CubePreviewWidget extends AbstractWidget {
 				if (bandColors[b] == 0) {
 					continue;
 				}
-				int color = ARGB.scaleRGB(bandColors[b], shade);
+				int color = scaleRGB(bandColors[b], shade);
 				count = this.addCutRect(quads, colors, count, view, axes, lo, hi, 0.0F, hi, color);
 				count = this.addCutRect(quads, colors, count, view, axes, 0.0F, lo, lo, hi, color);
 			}
 			if (flat == null) {
 				count = this.addOreCells(quads, colors, count, view, axes, core, 1.0F - strip, shade, map.cells);
 			}
-			count = this.addCutRect(quads, colors, count, view, axes, 0.0F, core, 0.0F, core, ARGB.scaleRGB(BEDROCK, shade));
+			count = this.addCutRect(quads, colors, count, view, axes, 0.0F, core, 0.0F, core, scaleRGB(BEDROCK, shade));
 			if (flat == null) {
 				count = this.addLavaSea(quads, colors, count, view, axes, core, shade);
 			}
@@ -602,7 +596,7 @@ final class CubePreviewWidget extends AbstractWidget {
 					float deep = this.oreDepth(ore, ore.min);
 					float share = ORE_SHARE * Math.max(0.0F, 1.0F - Math.abs(2.0F * depth - shallow - deep) / (deep - shallow));
 					if (pick < share) {
-						count = this.addCutRect(quads, colors, count, view, axes, i * cell, (i + 1) * cell, j * cell, (j + 1) * cell, ARGB.scaleRGB(ore.color, shade));
+						count = this.addCutRect(quads, colors, count, view, axes, i * cell, (i + 1) * cell, j * cell, (j + 1) * cell, scaleRGB(ore.color, shade));
 						break;
 					}
 					pick -= share;
@@ -648,7 +642,7 @@ final class CubePreviewWidget extends AbstractWidget {
 		if (end <= 0.0F) {
 			return count;
 		}
-		int color = ARGB.scaleRGB(LAVA, shade);
+		int color = scaleRGB(LAVA, shade);
 		count = this.addCutRect(quads, colors, count, view, axes, core, core + height, 0.0F, end, color);
 		return this.addCutRect(quads, colors, count, view, axes, 0.0F, end, core, core + height, color);
 	}
@@ -699,7 +693,7 @@ final class CubePreviewWidget extends AbstractWidget {
 
 	/** The color of a surface cell, dimmed when another biome is highlighted. */
 	private int cellColor(Holder<Biome> biome, @Nullable Holder<Biome> highlighted, float shade) {
-		return ARGB.scaleRGB(this.surfaceColor(biome), highlighted == null || biome == highlighted ? shade : shade * DIMMED);
+		return scaleRGB(this.surfaceColor(biome), highlighted == null || biome == highlighted ? shade : shade * DIMMED);
 	}
 
 	/**
@@ -714,7 +708,7 @@ final class CubePreviewWidget extends AbstractWidget {
 		for (int band = 0; band < 3; band++) {
 			Block block = flat.band(band);
 			if (block == Blocks.GRASS_BLOCK) {
-				return ARGB.opaque(biome.value().getGrassColor(0.0, 0.0));
+				return FastColor.ARGB32.opaque(biome.value().getGrassColor(0.0, 0.0));
 			}
 			if (block != Blocks.AIR) {
 				return blockColor(block);
@@ -725,7 +719,7 @@ final class CubePreviewWidget extends AbstractWidget {
 
 	/** The map color of a block, or 0 for air, which the cut leaves open. */
 	private static int blockColor(Block block) {
-		return block == Blocks.AIR ? 0 : ARGB.opaque(block.defaultMapColor().col);
+		return block == Blocks.AIR ? 0 : FastColor.ARGB32.opaque(block.defaultMapColor().col);
 	}
 
 	/** The index in {@link SeamLayout#FACES} of the face on the positive side of a cube axis. */
@@ -869,7 +863,7 @@ final class CubePreviewWidget extends AbstractWidget {
 		}
 	}
 
-	private void extractPins(GuiGraphicsExtractor graphics, Matrix3f view) {
+	private void drawPins(GuiGraphics graphics, Matrix3f view) {
 		float scale = this.scale();
 		float cx = this.getX() + this.width / 2.0F;
 		float cy = this.getY() + this.height / 2.0F;
@@ -895,7 +889,7 @@ final class CubePreviewWidget extends AbstractWidget {
 	 * dim while its face turns away from the viewer. A click on a label selects its face, and the marks under it show the
 	 * biomes that the face is limited to.
 	 */
-	private void extractDirectionMarkers(GuiGraphicsExtractor graphics, Matrix3f view, int mouseX, int mouseY) {
+	private void drawDirectionMarkers(GuiGraphics graphics, Matrix3f view, int mouseX, int mouseY) {
 		float scale = this.scale();
 		float cx = this.getX() + this.width / 2.0F;
 		float cy = this.getY() + this.height / 2.0F;
@@ -913,16 +907,13 @@ final class CubePreviewWidget extends AbstractWidget {
 			if (i == hovered) {
 				graphics.fill(x - half, y + 9, x + half, y + 10, color);
 			}
-			graphics.centeredText(font, DIRECTION_LABELS[i], x, y, color);
+			graphics.drawCenteredString(font, DIRECTION_LABELS[i], x, y, color);
 			this.labelBoxes[i] = new int[] {x - half - 2, y - 2, x + half + 2, y + 13};
 			int[] marks = this.faceMarks.apply(LABEL_FACES[i]);
 			int left = x - (marks.length * 4 - 1) / 2;
 			for (int m = 0; m < marks.length; m++) {
-				graphics.fill(left + 4 * m, y + 10, left + 4 * m + 3, y + 13, facing ? marks[m] : ARGB.color(0x90, marks[m]));
+				graphics.fill(left + 4 * m, y + 10, left + 4 * m + 3, y + 13, facing ? marks[m] : FastColor.ARGB32.color(0x90, marks[m]));
 			}
-		}
-		if (hovered >= 0) {
-			graphics.requestCursor(CursorTypes.POINTING_HAND);
 		}
 	}
 
@@ -968,7 +959,7 @@ final class CubePreviewWidget extends AbstractWidget {
 			// The selected face turns to the viewer by the shortest way, and the cube holds still there.
 			this.spin.zero();
 			this.lastActive = now;
-			Vector3f facing = this.orientation.transform(vector(this.selectedFace.getUnitVec3i()));
+			Vector3f facing = this.orientation.transform(vector(this.selectedFace.getNormal()));
 			Quaternionf step = new Quaternionf().slerp(new Quaternionf().rotationTo(facing, FOCUS), 1.0F - (float) Math.exp(-dt / FOCUS_MS));
 			this.orientation.set(step.mul(new Quaternionf(this.orientation)));
 			return;
@@ -1022,7 +1013,7 @@ final class CubePreviewWidget extends AbstractWidget {
 		Vec3i[] axes = CubeBiomeMap.axes(face);
 		Vector3f a = view.transform(vector(axes[0]));
 		Vector3f b = view.transform(vector(axes[1]));
-		Vector3f origin = view.transform(vector(SeamLayout.FACES[face].getUnitVec3i())).sub(a).sub(b);
+		Vector3f origin = view.transform(vector(SeamLayout.FACES[face].getNormal())).sub(a).sub(b);
 		float step = 2.0F / side;
 		float scale = this.scale();
 		float cx = this.getX() + this.width / 2.0F;
@@ -1140,12 +1131,12 @@ final class CubePreviewWidget extends AbstractWidget {
 
 	/** A right click on a ring of the layer view puts that layer back at its default depth. */
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() != InputConstants.MOUSE_BUTTON_RIGHT || !this.cutaway || this.mined < 1.0F || this.layerListener == null
-			|| !this.isMouseOver(event.x(), event.y())) {
-			return super.mouseClicked(event, doubleClick);
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (button != InputConstants.MOUSE_BUTTON_RIGHT || !this.cutaway || this.mined < 1.0F || this.layerListener == null
+			|| !this.isMouseOver(mouseX, mouseY)) {
+			return super.mouseClicked(mouseX, mouseY, button);
 		}
-		int ring = this.ringAt(CUT_VIEW, event.x(), event.y());
+		int ring = this.ringAt(CUT_VIEW, mouseX, mouseY);
 		if (ring < 0) {
 			return false;
 		}
@@ -1157,10 +1148,10 @@ final class CubePreviewWidget extends AbstractWidget {
 	}
 
 	@Override
-	public void onClick(MouseButtonEvent event, boolean doubleClick) {
-		this.pressX = event.x();
-		this.pressY = event.y();
-		int label = this.cutaway ? -1 : this.labelAt(event.x(), event.y());
+	public void onClick(double mouseX, double mouseY) {
+		this.pressX = mouseX;
+		this.pressY = mouseY;
+		int label = this.cutaway ? -1 : this.labelAt(mouseX, mouseY);
 		this.labelPressed = label >= 0;
 		if (this.labelPressed) {
 			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.6F, 0.2F));
@@ -1170,10 +1161,10 @@ final class CubePreviewWidget extends AbstractWidget {
 			return;
 		}
 		if (this.cutaway) {
-			this.draggedRing = this.mined >= 1.0F ? this.ringAt(CUT_VIEW, event.x(), event.y()) : -1;
+			this.draggedRing = this.mined >= 1.0F ? this.ringAt(CUT_VIEW, mouseX, mouseY) : -1;
 			return;
 		}
-		this.rolling = !this.overCube(event.x(), event.y());
+		this.rolling = !this.overCube(mouseX, mouseY);
 		this.spin.zero();
 		this.dragging = true;
 		this.lastDragMove = Util.getMillis();
@@ -1185,20 +1176,20 @@ final class CubePreviewWidget extends AbstractWidget {
 	 * speed. The mode stays for the whole drag, so that no distance of the mouse ends the turn.
 	 */
 	@Override
-	protected void onDrag(MouseButtonEvent event, double dx, double dy) {
+	protected void onDrag(double mouseX, double mouseY, double dx, double dy) {
 		if (this.labelPressed) {
 			return;
 		}
 		if (this.cutaway) {
-			this.dragRing(event.x(), event.y());
+			this.dragRing(mouseX, mouseY);
 			return;
 		}
 		long now = Util.getMillis();
 		Vector3f turn;
 		if (this.rolling) {
 			float radius = Math.min(this.width, this.height) / 2.0F;
-			float x1 = (float) (event.x() - (this.getX() + this.width / 2.0)) / radius;
-			float y1 = -(float) (event.y() - (this.getY() + this.height / 2.0)) / radius;
+			float x1 = (float) (mouseX - (this.getX() + this.width / 2.0)) / radius;
+			float y1 = -(float) (mouseY - (this.getY() + this.height / 2.0)) / radius;
 			float x0 = x1 - (float) dx / radius;
 			float y0 = y1 + (float) dy / radius;
 			turn = new Vector3f(0.0F, 0.0F, (float) Math.atan2(x0 * y1 - y0 * x1, x0 * x1 + y0 * y1));
@@ -1219,7 +1210,7 @@ final class CubePreviewWidget extends AbstractWidget {
 	}
 
 	@Override
-	public void onRelease(MouseButtonEvent event) {
+	public void onRelease(double mouseX, double mouseY) {
 		if (this.labelPressed) {
 			this.labelPressed = false;
 			return;
@@ -1237,7 +1228,7 @@ final class CubePreviewWidget extends AbstractWidget {
 		this.lastActive = now;
 		// A click beside the cube, with no drag, lets go of the selected face.
 		if (this.rolling && this.selectedFace != null && this.faceListener != null
-			&& Math.abs(event.x() - this.pressX) < CLICK_SLOP && Math.abs(event.y() - this.pressY) < CLICK_SLOP) {
+			&& Math.abs(mouseX - this.pressX) < CLICK_SLOP && Math.abs(mouseY - this.pressY) < CLICK_SLOP) {
 			this.faceListener.faceClicked(null);
 		}
 		float speed = this.spin.length();
@@ -1257,7 +1248,7 @@ final class CubePreviewWidget extends AbstractWidget {
 			return;
 		}
 		int depth = Math.round(this.ringDepth(this.ringThrough(CUT_VIEW, x, y)));
-		if (!Minecraft.getInstance().hasShiftDown()) {
+		if (!Screen.hasShiftDown()) {
 			// Small cubes take finer steps, so that a step stays a small share of the radius.
 			int span = Math.min(this.radiusBlocks, CubePlanetMath.MAX_CRUST_DEPTH);
 			int step = Math.max(1, Math.min(RING_SNAP, Integer.highestOneBit(Math.max(1, span / 32))));
@@ -1280,54 +1271,52 @@ final class CubePreviewWidget extends AbstractWidget {
 		this.defaultButtonNarrationText(output);
 	}
 
-	/** Textured quads with free corners, over the whole texture each. */
-	private record CrackRenderState(
-		Matrix3x2fc pose, float[] quads, float[] uvs, TextureSetup textureSetup, @Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds
-	) implements GuiElementRenderState {
-		@Override
-		public void buildVertices(VertexConsumer vertexConsumer) {
-			for (int q = 0; q < this.quads.length / 8; q++) {
-				float area = 0.0F;
-				for (int i = 0; i < 4; i++) {
-					int n = (i + 1) % 4;
-					area += this.quads[q * 8 + 2 * i] * this.quads[q * 8 + 2 * n + 1] - this.quads[q * 8 + 2 * n] * this.quads[q * 8 + 2 * i + 1];
-				}
-				// The GUI culls quads of the other winding.
-				for (int k = 0; k < 4; k++) {
-					int i = area < 0.0F ? k : 3 - k;
-					vertexConsumer.addVertexWith2DPose(this.pose, this.quads[q * 8 + 2 * i], this.quads[q * 8 + 2 * i + 1])
-						.setUv(this.uvs[q * 8 + 2 * i], this.uvs[q * 8 + 2 * i + 1]).setColor(0xFFFFFFFF);
-				}
-			}
-		}
-
-		@Override
-		public RenderPipeline pipeline() {
-			return RenderPipelines.GUI_TEXTURED;
-		}
+	/** {@code ARGB.scaleRGB} of later versions: each color channel times the scale, with the alpha kept. */
+	private static int scaleRGB(int color, float scale) {
+		return FastColor.ARGB32.color(
+			FastColor.ARGB32.alpha(color),
+			Mth.clamp((int) (FastColor.ARGB32.red(color) * scale), 0, 255),
+			Mth.clamp((int) (FastColor.ARGB32.green(color) * scale), 0, 255),
+			Mth.clamp((int) (FastColor.ARGB32.blue(color) * scale), 0, 255)
+		);
 	}
 
 	/** Flat colored quads with free corners. The rectangles of the GUI take an affine pose, which has no perspective. */
-	private record QuadsRenderState(
-		Matrix3x2fc pose, float[] quads, int[] colors, int count, @Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds
-	) implements GuiElementRenderState {
-		@Override
-		public void buildVertices(VertexConsumer vertexConsumer) {
-			for (int q = 0; q < this.count; q++) {
-				for (int i = 0; i < 4; i++) {
-					vertexConsumer.addVertexWith2DPose(this.pose, this.quads[q * 8 + 2 * i], this.quads[q * 8 + 2 * i + 1]).setColor(this.colors[q]);
-				}
+	private static void drawQuads(GuiGraphics graphics, float[] quads, int[] colors, int count) {
+		Matrix4f pose = graphics.pose().last().pose();
+		VertexConsumer consumer = graphics.bufferSource().getBuffer(RenderType.gui());
+		for (int q = 0; q < count; q++) {
+			for (int i = 0; i < 4; i++) {
+				consumer.addVertex(pose, quads[q * 8 + 2 * i], quads[q * 8 + 2 * i + 1], 0.0F).setColor(colors[q]);
 			}
 		}
+		graphics.flush();
+	}
 
-		@Override
-		public RenderPipeline pipeline() {
-			return RenderPipelines.GUI;
+	/** Textured quads with free corners, over the whole texture each. */
+	private static void drawTexturedQuads(GuiGraphics graphics, ResourceLocation texture, float[] quads, float[] uvs, int count) {
+		if (count == 0) {
+			return;
 		}
-
-		@Override
-		public TextureSetup textureSetup() {
-			return TextureSetup.noTexture();
+		Matrix4f pose = graphics.pose().last().pose();
+		RenderSystem.setShaderTexture(0, texture);
+		RenderSystem.setShader(GameRenderer::getPositionTexShader);
+		RenderSystem.enableBlend();
+		RenderSystem.defaultBlendFunc();
+		BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+		for (int q = 0; q < count; q++) {
+			float area = 0.0F;
+			for (int i = 0; i < 4; i++) {
+				int n = (i + 1) % 4;
+				area += quads[q * 8 + 2 * i] * quads[q * 8 + 2 * n + 1] - quads[q * 8 + 2 * n] * quads[q * 8 + 2 * i + 1];
+			}
+			// The GUI culls quads of the other winding.
+			for (int k = 0; k < 4; k++) {
+				int i = area < 0.0F ? k : 3 - k;
+				builder.addVertex(pose, quads[q * 8 + 2 * i], quads[q * 8 + 2 * i + 1], 0.0F).setUv(uvs[q * 8 + 2 * i], uvs[q * 8 + 2 * i + 1]);
+			}
 		}
+		BufferUploader.drawWithShader(builder.buildOrThrow());
+		RenderSystem.disableBlend();
 	}
 }
