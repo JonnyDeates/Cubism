@@ -2,7 +2,6 @@ package dev.cubism.mixin.item;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.llamalad7.mixinextras.sugar.Local;
 import dev.cubism.seam.ItemAim;
 import dev.cubism.seam.SeamInteraction;
 import dev.cubism.cube.SeamLayout;
@@ -23,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(Item.class)
 public abstract class ItemMixin {
 	@WrapOperation(method = "getPlayerPOVHitResult", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;calculateViewVector(FF)Lnet/minecraft/world/phys/Vec3;"))
-	private static Vec3 cubism$viewInFrame(float xRot, float yRot, Operation<Vec3> original, @Local(argsOnly = true) Player player) {
+	private static Vec3 cubism$viewInFrame(Player player, float xRot, float yRot, Operation<Vec3> original) {
 		return player.getViewVector(1.0F);
 	}
 

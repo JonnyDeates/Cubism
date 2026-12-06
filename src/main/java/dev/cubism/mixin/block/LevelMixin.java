@@ -16,7 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
-import net.minecraft.world.level.BlockAndLightGetter;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.SignalGetter;
@@ -38,7 +38,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Level.class)
-public abstract class LevelMixin implements CubeTimeLevel, BlockAndLightGetter, SignalGetter {
+public abstract class LevelMixin implements CubeTimeLevel, BlockAndTintGetter, SignalGetter {
 	@Shadow
 	private int skyDarken;
 
@@ -265,7 +265,7 @@ public abstract class LevelMixin implements CubeTimeLevel, BlockAndLightGetter, 
 			BlockState state = this.getBlockState(nearReal);
 			if (state.is(Blocks.COMPARATOR)) {
 				if (nearOwner != null) {
-					level.neighborChanged(state, nearReal, changedBlock, null, false);
+					level.neighborChanged(state, nearReal, changedBlock, pos, false);
 				}
 			} else if (state.isRedstoneConductor(level, nearReal)) {
 				BlockPos far = near.relative(direction);
@@ -276,7 +276,7 @@ public abstract class LevelMixin implements CubeTimeLevel, BlockAndLightGetter, 
 				BlockPos farReal = farOwner == null ? far : farOwner;
 				BlockState farState = this.getBlockState(farReal);
 				if (farState.is(Blocks.COMPARATOR)) {
-					level.neighborChanged(farState, farReal, changedBlock, null, false);
+					level.neighborChanged(farState, farReal, changedBlock, pos, false);
 				}
 			}
 		}

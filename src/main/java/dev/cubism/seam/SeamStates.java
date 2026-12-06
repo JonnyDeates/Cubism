@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -66,12 +68,37 @@ public final class SeamStates {
 		BlockState turned = turnProperties(state, m);
 		if (turned != null) {
 			OctahedralGroup rotation = layout.blockRotation(fromFace, toFace);
-			VoxelShape expected = Shapes.rotate(shape(state), rotation);
+			VoxelShape expected = rotate(shape(state), rotation);
 			if (!Shapes.joinIsNotEmpty(expected, shape(turned), BooleanOp.NOT_SAME)) {
 				return turned;
 			}
 		}
 		return state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) ? state : Blocks.AIR.defaultBlockState();
+	}
+
+	/** A block shape turned by {@code rotation} about the middle of the block, which Shapes of 1.21.1 cannot do. */
+	public static VoxelShape rotate(VoxelShape shape, OctahedralGroup rotation) {
+		if (rotation == OctahedralGroup.IDENTITY) {
+			return shape;
+		}
+		Direction x = rotation.rotate(Direction.EAST);
+		Direction y = rotation.rotate(Direction.UP);
+		Direction z = rotation.rotate(Direction.SOUTH);
+		VoxelShape turned = Shapes.empty();
+		for (AABB box : shape.toAabbs()) {
+			Vec3 min = turnOffset(x, y, z, box.minX - 0.5, box.minY - 0.5, box.minZ - 0.5);
+			Vec3 max = turnOffset(x, y, z, box.maxX - 0.5, box.maxY - 0.5, box.maxZ - 0.5);
+			turned = Shapes.or(turned, Shapes.create(new AABB(min, max).move(0.5, 0.5, 0.5)));
+		}
+		return turned;
+	}
+
+	private static Vec3 turnOffset(Direction x, Direction y, Direction z, double dx, double dy, double dz) {
+		double[] turned = new double[3];
+		turned[x.getAxis().ordinal()] += x.getAxisDirection().getStep() * dx;
+		turned[y.getAxis().ordinal()] += y.getAxisDirection().getStep() * dy;
+		turned[z.getAxis().ordinal()] += z.getAxisDirection().getStep() * dz;
+		return new Vec3(turned[0], turned[1], turned[2]);
 	}
 
 	private static VoxelShape shape(BlockState state) {

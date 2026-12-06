@@ -1,7 +1,8 @@
 package dev.cubism.gravity;
 
 import dev.cubism.CubismMod;
-import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.item.v1.DefaultItemComponentEvents;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import dev.cubism.cube.SeamLayout;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
@@ -9,8 +10,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundEvents;
@@ -30,9 +31,9 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SmithingTemplateItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
-import net.minecraft.world.item.equipment.ArmorType;
-import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -55,20 +56,23 @@ public final class GravityLock {
 	);
 
 	// Diamond values with the knockback resistance of netherite.
-	private static final ArmorMaterial HEAVY = new ArmorMaterial(
-		33, Map.of(ArmorType.BOOTS, 3), 10, SoundEvents.ARMOR_EQUIP_NETHERITE, 2.0F, 0.1F,
-		TagKey.create(Registries.ITEM, id("repairs_heavy_boots")), ResourceKey.create(EquipmentAssets.ROOT_ID, id("heavy_boots"))
+	private static final Holder<ArmorMaterial> HEAVY = Registry.registerForHolder(
+		BuiltInRegistries.ARMOR_MATERIAL, id("heavy_boots"), new ArmorMaterial(
+			Map.of(ArmorItem.Type.BOOTS, 3), 10, SoundEvents.ARMOR_EQUIP_NETHERITE,
+			() -> Ingredient.of(TagKey.create(Registries.ITEM, id("repairs_heavy_boots"))), List.of(new ArmorMaterial.Layer(id("heavy_boots"))), 2.0F, 0.1F
+		)
 	);
 	public static final Item HEAVY_BOOTS = Registry.register(
 		BuiltInRegistries.ITEM, id("heavy_boots"),
-		new Item(new Item.Properties().humanoidArmor(HEAVY, ArmorType.BOOTS).setId(ResourceKey.create(Registries.ITEM, id("heavy_boots"))))
+		new ArmorItem(HEAVY, ArmorItem.Type.BOOTS, new Item.Properties().durability(ArmorItem.Type.BOOTS.getDurability(33)))
 	);
 	public static final Item HEAVY_UPGRADE_TEMPLATE = Registry.register(
 		BuiltInRegistries.ITEM, id("heavy_upgrade_smithing_template"),
 		new SmithingTemplateItem(
-			templateText("applies_to"), templateText("ingredients"), templateText("base_slot_description"), templateText("additions_slot_description"),
-			List.of(ResourceLocation.withDefaultNamespace("container/slot/boots")), List.of(ResourceLocation.withDefaultNamespace("container/slot/ingot")),
-			new Item.Properties().rarity(Rarity.UNCOMMON).setId(ResourceKey.create(Registries.ITEM, id("heavy_upgrade_smithing_template")))
+			// Vanilla names the upgrade on this line, but the item name already does, so it names the kind as vanilla names its items.
+			templateText("applies_to"), templateText("ingredients"), Component.translatable("item.minecraft.smithing_template").withStyle(ChatFormatting.GRAY),
+			templateText("base_slot_description"), templateText("additions_slot_description"),
+			List.of(ResourceLocation.withDefaultNamespace("item/empty_armor_slot_boots")), List.of(ResourceLocation.withDefaultNamespace("item/empty_slot_ingot"))
 		)
 	);
 
@@ -77,8 +81,10 @@ public final class GravityLock {
 	private GravityLock() {}
 
 	public static void register() {
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(output -> output.insertAfter(Items.TURTLE_HELMET, HEAVY_BOOTS));
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(output -> output.insertAfter(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, HEAVY_UPGRADE_TEMPLATE));
+		// The constructor of the template sets its own properties, which have no rarity.
+		DefaultItemComponentEvents.MODIFY.register(context -> context.modify(HEAVY_UPGRADE_TEMPLATE, builder -> builder.set(DataComponents.RARITY, Rarity.UNCOMMON)));
+		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> entries.addAfter(Items.TURTLE_HELMET, HEAVY_BOOTS));
+		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(entries -> entries.addAfter(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, HEAVY_UPGRADE_TEMPLATE));
 	}
 
 	private static Component templateText(String part) {
