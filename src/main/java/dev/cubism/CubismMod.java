@@ -9,7 +9,6 @@ import dev.cubism.network.CubeNetworking;
 import dev.cubism.seam.SeamCrossing;
 import dev.cubism.seam.SeamLight;
 import dev.cubism.seam.SeamTrackingView;
-import dev.cubism.worldgen.CubePregen;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -25,6 +24,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -32,6 +32,8 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.Comparator;
 
 
 public class CubismMod implements ModInitializer {
@@ -72,10 +74,15 @@ public class CubismMod implements ModInitializer {
 	);
 
 	/** Keeps seam chunks loaded. It expires unless {@link SeamTrackingView#refreshTickets} runs again within its timeout. */
-	public static final TicketType SEAM_TICKET = new TicketType(3L * SeamTrackingView.REFRESH_TICKS, TicketType.FLAG_LOADING);
-	/** Runs entities and block ticks in the seam chunks within simulation distance, refreshed like {@link #SEAM_TICKET}. */
-	public static final TicketType SEAM_SIMULATION_TICKET = new TicketType(
-		3L * SeamTrackingView.REFRESH_TICKS, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION
+	public static final TicketType<ChunkPos> SEAM_TICKET = TicketType.create(
+		MOD_ID + ":seam", Comparator.comparingLong(ChunkPos::toLong), 3 * SeamTrackingView.REFRESH_TICKS
+	);
+	/**
+	 * Runs entities and block ticks in the seam chunks within simulation distance, refreshed like {@link #SEAM_TICKET}.
+	 * There are no ticket flags in this version: the level of the ticket decides whether the chunks tick.
+	 */
+	public static final TicketType<ChunkPos> SEAM_SIMULATION_TICKET = TicketType.create(
+		MOD_ID + ":seam_simulation", Comparator.comparingLong(ChunkPos::toLong), 3 * SeamTrackingView.REFRESH_TICKS
 	);
 
 	/** Added to every biome. The feature acts only in the overworld cube. */
@@ -86,10 +93,7 @@ public class CubismMod implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		Registry.register(BuiltInRegistries.TICKET_TYPE, ResourceLocation.fromNamespaceAndPath(MOD_ID, "seam"), SEAM_TICKET);
-		Registry.register(BuiltInRegistries.TICKET_TYPE, ResourceLocation.fromNamespaceAndPath(MOD_ID, "seam_simulation"), SEAM_SIMULATION_TICKET);
-		Registry.register(BuiltInRegistries.TICKET_TYPE, ResourceLocation.fromNamespaceAndPath(MOD_ID, "pregen"), CubePregen.TICKET);
-		Registry.register(BuiltInRegistries.FEATURE_TYPE, ResourceLocation.fromNamespaceAndPath(MOD_ID, "core_cavern"), CoreCavern.CODEC);
+		Registry.register(BuiltInRegistries.FEATURE, ResourceLocation.fromNamespaceAndPath(MOD_ID, "core_cavern"), new CoreCavern());
 		CoreBlocks.register();
 		BiomeModifications.addFeature(BiomeSelectors.all(), GenerationStep.Decoration.RAW_GENERATION, CORE_CAVERN);
 		ExtraItemSources.register();
@@ -97,15 +101,15 @@ public class CubismMod implements ModInitializer {
 		CubeNetworking.register();
 		if (StructureAudit.ENABLED) {
 			CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(
-				Commands.literal("cubeaudit").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				Commands.literal("cubeaudit").requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
 					.executes(command -> StructureAudit.print(command.getSource()))
 					.then(Commands.literal("reset").executes(command -> {
 						StructureAudit.reset();
 						return 1;
 					}))));
 		}
-		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> SeamLight.onChunkLoad(level, chunk));
-		ServerTickEvents.END_LEVEL_TICK.register(level -> {
+		ServerChunkEvents.CHUNK_LOAD.register((level, chunk) -> SeamLight.onChunkLoad(level, chunk));
+		ServerTickEvents.END_WORLD_TICK.register(level -> {
 			SeamCrossing.tick(level);
 			if (level.getGameTime() % SeamTrackingView.REFRESH_TICKS == 0) {
 				SeamTrackingView.refreshTickets(level);

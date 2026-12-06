@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * the block above the sender.
  */
 @Mixin(WorldCoordinates.class)
-public abstract class WorldCoordinatesMixin {
+public abstract class WorldCoordinatesMixin implements Coordinates {
 	@Shadow
 	@Final
 	private WorldCoordinate x;
@@ -44,7 +44,7 @@ public abstract class WorldCoordinatesMixin {
 				));
 			}
 		}
-		return BlockPos.containing(((Coordinates) (Object) this).getPosition(sender));
+		return BlockPos.containing(this.getPosition(sender));
 	}
 
 	@Inject(method = "getPosition", at = @At("HEAD"), cancellable = true)

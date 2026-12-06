@@ -1,9 +1,16 @@
 {
   "type": "minecraft:crafting_shaped",
+  "category": "misc",
   "key": {
-    "#": "minecraft:diamond",
-    "C": "minecraft:heavy_core",
-    "S": "cubism:heavy_upgrade_smithing_template"
+    "#": {
+      "item": "minecraft:diamond"
+    },
+    "C": {
+      "item": "minecraft:heavy_core"
+    },
+    "S": {
+      "item": "cubism:heavy_upgrade_smithing_template"
+    }
   },
   "pattern": [
     "#S#",

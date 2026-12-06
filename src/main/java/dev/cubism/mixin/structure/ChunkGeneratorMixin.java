@@ -9,7 +9,6 @@ import dev.cubism.worldgen.structure.FoldedStarts;
 import dev.cubism.worldgen.structure.StructureMargins;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -70,11 +69,10 @@ public abstract class ChunkGeneratorMixin {
 		StructureManager structureManager,
 		ChunkAccess centerChunk,
 		StructureTemplateManager templates,
-		ResourceKey<Level> level,
 		CallbackInfo ci
 	) {
 		if ((Object) this instanceof NoiseBasedChunkGenerator generator && SeamLayout.isSeam(generator)) {
-			FoldedStarts.addTo(generator, registries, state, structureManager, centerChunk, templates, level);
+			FoldedStarts.addTo(generator, registries, state, structureManager, centerChunk, templates);
 		}
 	}
 }

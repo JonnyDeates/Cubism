@@ -1,6 +1,7 @@
 package dev.cubism.debug;
 
 import dev.cubism.worldgen.structure.SeamFold;
+import dev.cubism.worldgen.structure.WholeRooms;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.fabricmc.loader.api.FabricLoader;
 import dev.cubism.cube.SeamLayout;
@@ -156,7 +157,7 @@ public final class StructureAudit {
 
 	private static String name(StructurePiece piece) {
 		if (piece instanceof PoolElementStructurePiece pool && pool.getElement() instanceof SinglePoolElement single) {
-			return single.getTemplateLocation().toString();
+			return WholeRooms.templateLocation(single).toString();
 		}
 		return String.valueOf(BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType()));
 	}

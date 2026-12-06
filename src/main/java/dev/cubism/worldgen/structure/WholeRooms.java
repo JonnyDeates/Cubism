@@ -1,6 +1,8 @@
 package dev.cubism.worldgen.structure;
 
 import dev.cubism.cube.SeamLayout;
+import dev.cubism.mixin.structure.SinglePoolElementAccessor;
+import net.minecraft.resources.ResourceLocation;
 
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
@@ -102,6 +104,11 @@ public final class WholeRooms {
 		return Math.abs(move) <= MAX_NUDGE ? move : 0;
 	}
 
+	/** The name of the template of a pool element. */
+	public static ResourceLocation templateLocation(SinglePoolElement element) {
+		return ((SinglePoolElementAccessor) element).cubism$template().left().orElseThrow();
+	}
+
 	/** Every piece taller than a small one is a room, unless it is a single template from a passage pool. */
 	public static boolean isRoom(StructurePoolElement element, BoundingBox box) {
 		if (box.getYSpan() <= SMALL_HEIGHT) {
@@ -110,7 +117,7 @@ public final class WholeRooms {
 		if (!(element instanceof SinglePoolElement single)) {
 			return true;
 		}
-		String path = single.getTemplateLocation().getPath();
+		String path = templateLocation(single).getPath();
 		if (path.contains("/atrium/")) {
 			return true;
 		}

@@ -33,12 +33,19 @@ import java.util.List;
 public final class CubeNetworking {
 	private CubeNetworking() {}
 
+	private static final StreamCodec<ByteBuf, Vec3> VEC3 = StreamCodec.composite(
+		ByteBufCodecs.DOUBLE, Vec3::x,
+		ByteBufCodecs.DOUBLE, Vec3::y,
+		ByteBufCodecs.DOUBLE, Vec3::z,
+		Vec3::new
+	);
+
 	/** The eye of the camera for one item use, as an offset from the feet. See {@link ItemAim}. */
 	public record ItemEyePayload(int sequence, Vec3 offset) implements CustomPacketPayload {
 		public static final Type<ItemEyePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CubismMod.MOD_ID, "item_eye"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, ItemEyePayload> CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, ItemEyePayload::sequence,
-			Vec3.STREAM_CODEC, ItemEyePayload::offset,
+			VEC3, ItemEyePayload::offset,
 			ItemEyePayload::new
 		);
 
@@ -123,14 +130,14 @@ public final class CubeNetworking {
 	}
 
 	public static void register() {
-		PayloadTypeRegistry.serverboundPlay().register(ItemEyePayload.TYPE, ItemEyePayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(ItemEyePayload.TYPE, ItemEyePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ItemEyePayload.TYPE, (payload, context) -> ItemAim.receive(context.player(), payload.sequence(), payload.offset()));
-		PayloadTypeRegistry.clientboundPlay().register(SeamPayload.TYPE, SeamPayload.CODEC);
-		PayloadTypeRegistry.clientboundPlay().register(MovingBlockPayload.TYPE, MovingBlockPayload.CODEC);
-		PayloadTypeRegistry.clientboundPlay().register(PlanetPayload.TYPE, PlanetPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(SeamPayload.TYPE, SeamPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(MovingBlockPayload.TYPE, MovingBlockPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(PlanetPayload.TYPE, PlanetPayload.CODEC);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> PlanetMap.clear());
 
-		ServerTickEvents.END_LEVEL_TICK.register(level -> {
+		ServerTickEvents.END_WORLD_TICK.register(level -> {
 			if (PENDING_MOVING_BLOCKS.isEmpty()) {
 				return;
 			}

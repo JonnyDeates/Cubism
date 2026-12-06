@@ -1,3 +1,4 @@
 {
-  "type": "cubism:core_cavern"
+  "type": "cubism:core_cavern",
+  "config": {}
 }

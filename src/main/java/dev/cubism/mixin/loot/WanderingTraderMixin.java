@@ -12,8 +12,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(WanderingTrader.class)
 public abstract class WanderingTraderMixin {
 	@Inject(method = "updateTrades", at = @At("TAIL"))
-	private void cubism$addExtraItemTrades(ServerLevel level, CallbackInfo ci) {
+	private void cubism$addExtraItemTrades(CallbackInfo ci) {
 		WanderingTrader self = (WanderingTrader) (Object) this;
+		// Offers are only made on the server, see AbstractVillager.getOffers.
+		ServerLevel level = (ServerLevel) self.level();
 		ExtraItemSources.addTradeSet((AbstractVillagerInvoker) self, level, self.getOffers(), "wandering_trader/common");
 		ExtraItemSources.addTradeSet((AbstractVillagerInvoker) self, level, self.getOffers(), "wandering_trader/uncommon");
 		ExtraItemSources.addTradeSet((AbstractVillagerInvoker) self, level, self.getOffers(), "wandering_trader/echo_shard");
