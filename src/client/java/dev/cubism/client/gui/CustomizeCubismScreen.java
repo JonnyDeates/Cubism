@@ -32,7 +32,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
@@ -53,7 +53,7 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
 import org.joml.Vector3f;
 import org.slf4j.Logger;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -101,10 +101,10 @@ public class CustomizeCubismScreen extends Screen {
 	/** A typed seed loads after this many ticks without a key. */
 	private static final int TYPING_PAUSE_TICKS = 20;
 	private static final float SIDE_SHARE = 0.32F;
-	private static final Identifier COMPASS_ICON = Identifier.withDefaultNamespace("textures/item/compass_16.png");
-	private static final Identifier PICKAXE_ICON = Identifier.withDefaultNamespace("textures/item/iron_pickaxe.png");
-	private static final Identifier FLAT_PICKAXE_ICON = Identifier.withDefaultNamespace("textures/item/golden_pickaxe.png");
-	private static final Identifier LIST_BACKGROUND = Identifier.withDefaultNamespace("textures/gui/menu_list_background.png");
+	private static final ResourceLocation COMPASS_ICON = ResourceLocation.withDefaultNamespace("textures/item/compass_16.png");
+	private static final ResourceLocation PICKAXE_ICON = ResourceLocation.withDefaultNamespace("textures/item/iron_pickaxe.png");
+	private static final ResourceLocation FLAT_PICKAXE_ICON = ResourceLocation.withDefaultNamespace("textures/item/golden_pickaxe.png");
+	private static final ResourceLocation LIST_BACKGROUND = ResourceLocation.withDefaultNamespace("textures/gui/menu_list_background.png");
 
 	static final List<Preset> PRESETS = List.of(
 		Preset.of("none", Items.BARRIER, List.of(), List.of()),
@@ -244,7 +244,7 @@ public class CustomizeCubismScreen extends Screen {
 			this.minecraft, this.structureCandidates.stream().flatMap(set -> set.unwrapKey().stream()).toList(), this.requiredStructures,
 			CustomizeCubismScreen::structureName, null, this::clearRates
 		));
-		this.structureList.setIds(key -> Component.literal(key.identifier().toString()));
+		this.structureList.setIds(key -> Component.literal(key.location().toString()));
 		this.structureList.addFixed(BuiltinStructureSets.STRONGHOLDS);
 		this.biomeList.setMarkAction(this::highlight);
 		this.structureList.setMarkAction(this::pin);
@@ -448,10 +448,10 @@ public class CustomizeCubismScreen extends Screen {
 
 	/** The filters and the climate on the screen, as a preset without a name. */
 	private Preset currentPreset() {
-		Set<Identifier> biomes = new HashSet<>();
-		this.requiredBiomes.forEach(biome -> biome.unwrapKey().ifPresent(key -> biomes.add(key.identifier())));
-		Set<Identifier> structures = new HashSet<>();
-		this.requiredStructures.forEach(key -> structures.add(key.identifier()));
+		Set<ResourceLocation> biomes = new HashSet<>();
+		this.requiredBiomes.forEach(biome -> biome.unwrapKey().ifPresent(key -> biomes.add(key.location())));
+		Set<ResourceLocation> structures = new HashSet<>();
+		this.requiredStructures.forEach(key -> structures.add(key.location()));
 		return new Preset(
 			Component.empty(), Preset.SAVED_ICON, biomes, structures, this.settings.temperature(), this.settings.humidity(), this.settings.land(), this.settings.climate(), this.settings.faceBiomes()
 		);
@@ -464,13 +464,13 @@ public class CustomizeCubismScreen extends Screen {
 		this.editFace(null);
 		this.requiredBiomes.clear();
 		for (Holder<Biome> biome : this.biomeSource.possibleBiomes()) {
-			if (biome.unwrapKey().map(key -> preset.biomes.contains(key.identifier())).orElse(false)) {
+			if (biome.unwrapKey().map(key -> preset.biomes.contains(key.location())).orElse(false)) {
 				this.requiredBiomes.add(biome);
 			}
 		}
 		this.requiredStructures.clear();
 		for (Holder<StructureSet> set : this.structureCandidates) {
-			set.unwrapKey().filter(key -> preset.structures.contains(key.identifier())).ifPresent(this.requiredStructures::add);
+			set.unwrapKey().filter(key -> preset.structures.contains(key.location())).ifPresent(this.requiredStructures::add);
 		}
 		if (!this.requiredBiomes.isEmpty() || !this.requiredStructures.isEmpty()) {
 			this.startSearch();
@@ -964,7 +964,7 @@ public class CustomizeCubismScreen extends Screen {
 		Map<Direction, List<ResourceKey<Biome>>> faces = new EnumMap<>(Direction.class);
 		faces.putAll(this.settings.faceBiomes());
 		List<ResourceKey<Biome>> keys = this.editedBiomes.stream().flatMap(biome -> biome.unwrapKey().stream())
-			.sorted(Comparator.comparing(key -> key.identifier().toString())).toList();
+			.sorted(Comparator.comparing(key -> key.location().toString())).toList();
 		if (keys.isEmpty()) {
 			faces.remove(this.editedFace);
 		} else {
@@ -1000,12 +1000,12 @@ public class CustomizeCubismScreen extends Screen {
 	}
 
 	private static Component structureName(ResourceKey<StructureSet> key) {
-		String translationKey = "cubism.customize.structure." + key.identifier().getPath();
+		String translationKey = "cubism.customize.structure." + key.location().getPath();
 		if (Language.getInstance().has(translationKey)) {
 			return Component.translatable(translationKey);
 		}
 		StringBuilder name = new StringBuilder();
-		for (String word : key.identifier().getPath().split("_")) {
+		for (String word : key.location().getPath().split("_")) {
 			name.append(name.isEmpty() ? "" : " ").append(word.substring(0, 1).toUpperCase(Locale.ROOT)).append(word.substring(1));
 		}
 		return Component.literal(name.toString());
@@ -1082,7 +1082,7 @@ public class CustomizeCubismScreen extends Screen {
 	 * preset that the player saves has the name that the player gave it.
 	 */
 	record Preset(
-		Component name, Item icon, Set<Identifier> biomes, Set<Identifier> structures, int temperature, int humidity, int land,
+		Component name, Item icon, Set<ResourceLocation> biomes, Set<ResourceLocation> structures, int temperature, int humidity, int land,
 		CubeSettings.ClimateMode climate, Map<Direction, List<ResourceKey<Biome>>> faceBiomes
 	) {
 		static final Item SAVED_ICON = Items.FILLED_MAP;
@@ -1090,8 +1090,8 @@ public class CustomizeCubismScreen extends Screen {
 		/** A saved preset, and the share code of the Presets screen. */
 		static final Codec<Preset> CODEC = RecordCodecBuilder.create(i -> i.group(
 			Codec.STRING.optionalFieldOf("name", "").forGetter(preset -> preset.name.getString()),
-			Identifier.CODEC.listOf().optionalFieldOf("biomes", List.of()).forGetter(preset -> List.copyOf(preset.biomes)),
-			Identifier.CODEC.listOf().optionalFieldOf("structures", List.of()).forGetter(preset -> List.copyOf(preset.structures)),
+			ResourceLocation.CODEC.listOf().optionalFieldOf("biomes", List.of()).forGetter(preset -> List.copyOf(preset.biomes)),
+			ResourceLocation.CODEC.listOf().optionalFieldOf("structures", List.of()).forGetter(preset -> List.copyOf(preset.structures)),
 			CubeSettings.CLIMATE_SHIFT_CODEC.optionalFieldOf("temperature", 0).forGetter(Preset::temperature),
 			CubeSettings.CLIMATE_SHIFT_CODEC.optionalFieldOf("humidity", 0).forGetter(Preset::humidity),
 			CubeSettings.CLIMATE_SHIFT_CODEC.optionalFieldOf("land", 0).forGetter(Preset::land),
@@ -1123,7 +1123,7 @@ public class CustomizeCubismScreen extends Screen {
 		static Preset faces(String key, Item icon, CubeSettings.ClimateMode climate, Map<Direction, List<String>> faces) {
 			Map<Direction, List<ResourceKey<Biome>>> faceBiomes = new EnumMap<>(Direction.class);
 			faces.forEach((face, paths) -> faceBiomes.put(face, paths.stream()
-				.map(path -> ResourceKey.create(Registries.BIOME, Identifier.withDefaultNamespace(path))).toList()));
+				.map(path -> ResourceKey.create(Registries.BIOME, ResourceLocation.withDefaultNamespace(path))).toList()));
 			return builtIn(key, icon, List.of(), List.of(), 0, 0, 0, climate, faceBiomes);
 		}
 
@@ -1137,8 +1137,8 @@ public class CustomizeCubismScreen extends Screen {
 			);
 		}
 
-		private static Set<Identifier> ids(List<String> paths) {
-			return Set.copyOf(paths.stream().map(Identifier::withDefaultNamespace).toList());
+		private static Set<ResourceLocation> ids(List<String> paths) {
+			return Set.copyOf(paths.stream().map(ResourceLocation::withDefaultNamespace).toList());
 		}
 
 		Preset named(String name) {

@@ -39,7 +39,7 @@ public abstract class ServerLevelMixin {
 
 	@WrapMethod(method = "tickChunk")
 	private void cubism$tickChunkAtLocalTime(LevelChunk chunk, int tickSpeed, Operation<Void> original) {
-		CubeTime.at((ServerLevel) (Object) this, chunk.getPos().getMiddleBlockX(), chunk.getMaxY(), chunk.getPos().getMiddleBlockZ(), () -> original.call(chunk, tickSpeed));
+		CubeTime.at((ServerLevel) (Object) this, chunk.getPos().getMiddleBlockX(), (chunk.getMaxBuildHeight() - 1), chunk.getPos().getMiddleBlockZ(), () -> original.call(chunk, tickSpeed));
 	}
 
 	/** Sleepers wake at the dawn of their own face. With sleepers on more than one face, the first one decides. */

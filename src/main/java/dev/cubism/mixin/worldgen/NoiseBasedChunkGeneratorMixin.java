@@ -48,7 +48,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import net.minecraft.server.level.WorldGenRegion;
 import org.apache.commons.lang3.mutable.MutableObject;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -486,7 +486,7 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 				if (!layout.inRegion(minX + x, minZ + z)) {
 					continue;
 				}
-				for (int y = chunk.getMinY(); y < chunk.getMaxY(); y++) {
+				for (int y = chunk.getMinBuildHeight(); y < (chunk.getMaxBuildHeight() - 1); y++) {
 					BlockState state = flat.at(layout.depthAt(minX + x, y, minZ + z), layout.deepslateDepth, layout.coreDepth - CoreCavern.BEDROCK_TOP);
 					LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
 					if (section.getBlockState(x, y & 15, z) != state) {
@@ -510,14 +510,14 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 	 */
 	private static int wedgeBottom(ChunkAccess chunk, SeamLayout layout, int x, int z) {
 		if (!layout.inRegion(x, z)) {
-			return chunk.getMaxY() + 1;
+			return (chunk.getMaxBuildHeight() - 1) + 1;
 		}
 		int across = Math.max(Math.abs(x - layout.offsetX(layout.faceIndexAt(x))), Math.abs(z));
-		int y = Math.clamp(layout.centerY + across, chunk.getMinY(), chunk.getMaxY() + 1);
-		while (y > chunk.getMinY() && layout.insideWedge(x, y - 1, z)) {
+		int y = Math.clamp(layout.centerY + across, chunk.getMinBuildHeight(), (chunk.getMaxBuildHeight() - 1) + 1);
+		while (y > chunk.getMinBuildHeight() && layout.insideWedge(x, y - 1, z)) {
 			y--;
 		}
-		while (y <= chunk.getMaxY() && !layout.insideWedge(x, y, z)) {
+		while (y <= (chunk.getMaxBuildHeight() - 1) && !layout.insideWedge(x, y, z)) {
 			y++;
 		}
 		return y;
@@ -531,7 +531,7 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 		for (int x = 0; x < 16; x++) {
 			for (int z = 0; z < 16; z++) {
 				int wedgeBottom = wedgeBottom(chunk, layout, minX + x, minZ + z);
-				for (int y = chunk.getMinY(); y < wedgeBottom; y++) {
+				for (int y = chunk.getMinBuildHeight(); y < wedgeBottom; y++) {
 					LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
 					if (section.hasOnlyAir()) {
 						y |= 15;

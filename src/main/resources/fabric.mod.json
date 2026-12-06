@@ -25,7 +25,6 @@
 	},
 	"mixins": [
 		"cubism.mixins.json",
-		"cubism.compat.voxyworldgenv3.mixins.json",
 		"cubism.compat.lithostitched.mixins.json",
 		"cubism.compat.chunky.mixins.json",
 		{
@@ -38,10 +37,6 @@
 		},
 		{
 			"config": "cubism.compat.iris.mixins.json",
-			"environment": "client"
-		},
-		{
-			"config": "cubism.compat.voxy.mixins.json",
 			"environment": "client"
 		},
 		{
@@ -70,8 +65,8 @@
 	},
 	"depends": {
 		"fabricloader": ">=0.20.1",
-		"minecraft": "~26.3",
-		"java": ">=25",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
 		"fabric-api": "*"
 	}
 }

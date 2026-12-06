@@ -10,7 +10,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -48,7 +48,7 @@ public abstract class UseOnContextMixin {
 	@ModifyReturnValue(method = "getHorizontalDirection", at = @At("RETURN"))
 	private Direction cubism$facingAcrossSeam(Direction direction) {
 		Vec3 facing = SeamInteraction.placerFacing(this.getLevel(), this.getPlayer(), this.getClickedPos());
-		return facing == null ? direction : Direction.getApproximateNearest(facing.x, 0.0, facing.z);
+		return facing == null ? direction : Direction.getNearest(facing.x, 0.0, facing.z);
 	}
 
 	@ModifyReturnValue(method = "getRotation", at = @At("RETURN"))

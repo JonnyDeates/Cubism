@@ -12,7 +12,7 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -116,7 +116,7 @@ public final class CubeBiomeMap {
 				if (stop.getAsBoolean()) {
 					return null;
 				}
-				Vec3i n = SeamLayout.FACES[face].getUnitVec3i();
+				Vec3i n = SeamLayout.FACES[face].getNormal();
 				Vec3i[] axes = axes(face);
 				Set<Holder<Biome>> onFace = new HashSet<>();
 				presentOnFace.add(onFace);

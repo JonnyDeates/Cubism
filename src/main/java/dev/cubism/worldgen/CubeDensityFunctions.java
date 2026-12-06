@@ -5,14 +5,14 @@ import dev.cubism.core.CoreCavern;
 import dev.cubism.cube.CubePlanetMath;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Interval;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.Noises;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
-import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
-import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
 import net.minecraft.world.level.levelgen.densityfunction.DfRewriteRule;
@@ -535,7 +535,7 @@ public final class CubeDensityFunctions {
 		@Override
 		public DensitySampler compileSampler(CompileContext context) {
 			Noise noise = NormalNoise.builder().setBaseOctave(PATCH_OCTAVE).setOctaveCount(3).build()
-				.create(context.createRandom(Identifier.fromNamespaceAndPath("cubism", "core_patches")));
+				.create(context.createRandom(ResourceLocation.fromNamespaceAndPath("cubism", "core_patches")));
 			float solid = this.solid;
 			int cy = this.centerY;
 			double half = this.bedrockHalf;

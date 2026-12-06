@@ -3,7 +3,7 @@ package dev.cubism.seam;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
-import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.minecart.NewMinecartBehavior;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.block.BaseRailBlock;
@@ -27,7 +27,7 @@ import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -390,7 +390,7 @@ public final class SeamCrossing {
 	/** The side of the rail at {@code across} that faces the edge it shares with the face of {@code from}. */
 	public static Direction towardEdge(SeamLayout layout, BlockPos from, BlockPos across) {
 		Vec3 away = awayFromEdge(layout, layout.faceIndexAt(from.getX()), layout.faceIndexAt(across.getX()));
-		return Direction.getApproximateNearest(-away.x, 0.0, -away.z);
+		return Direction.getNearest(-away.x, 0.0, -away.z);
 	}
 
 	/**
@@ -409,8 +409,8 @@ public final class SeamCrossing {
 	/** The two sides of a rail of {@code shape} that it ends on. */
 	private static List<Direction> railEnds(RailShape shape) {
 		Pair<Vec3i, Vec3i> exits = AbstractMinecart.exits(shape);
-		return List.of(Direction.getApproximateNearest(exits.getFirst().getX(), 0.0, exits.getFirst().getZ()),
-			Direction.getApproximateNearest(exits.getSecond().getX(), 0.0, exits.getSecond().getZ()));
+		return List.of(Direction.getNearest(exits.getFirst().getX(), 0.0, exits.getFirst().getZ()),
+			Direction.getNearest(exits.getSecond().getX(), 0.0, exits.getSecond().getZ()));
 	}
 
 	/** Turns the rail at {@code pos} to connect on its side {@code side}, when it can (see {@link #railCanMeet}). */

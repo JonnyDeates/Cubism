@@ -11,7 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;

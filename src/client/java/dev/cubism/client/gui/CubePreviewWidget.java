@@ -21,7 +21,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.sounds.SoundManager;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -32,14 +32,14 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.level.biome.Biome;
 import org.joml.Matrix3f;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -158,10 +158,10 @@ final class CubePreviewWidget extends AbstractWidget {
 	/** How long the octant takes to mine, after the cube has turned to the corner. */
 	private static final float MINE_MS = 700.0F;
 	private static final int CRACK_STAGES = 10;
-	private static final Identifier[] CRACKS = new Identifier[CRACK_STAGES];
+	private static final ResourceLocation[] CRACKS = new ResourceLocation[CRACK_STAGES];
 	static {
 		for (int i = 0; i < CRACK_STAGES; i++) {
-			CRACKS[i] = Identifier.withDefaultNamespace("textures/block/destroy_stage_" + i + ".png");
+			CRACKS[i] = ResourceLocation.withDefaultNamespace("textures/block/destroy_stage_" + i + ".png");
 		}
 	}
 	/** A ring moves in steps of up to this many blocks. Shift moves it by single blocks. */

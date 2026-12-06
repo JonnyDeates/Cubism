@@ -3,13 +3,13 @@ package dev.cubism.mixin.loot;
 import dev.cubism.CubismMod;
 import dev.cubism.loot.ExtraItemSources;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.trading.TradeSet;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerData;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerData;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Villager.class)
 public abstract class VillagerMixin {
 	private static final ResourceKey<TradeSet> HEAVY_UPGRADE_TRADE = ResourceKey.create(
-		Registries.TRADE_SET, Identifier.fromNamespaceAndPath(CubismMod.MOD_ID, "armorer/heavy_upgrade_smithing_template")
+		Registries.TRADE_SET, ResourceLocation.fromNamespaceAndPath(CubismMod.MOD_ID, "armorer/heavy_upgrade_smithing_template")
 	);
 
 	@Inject(method = "updateTrades", at = @At("TAIL"))
@@ -31,7 +31,7 @@ public abstract class VillagerMixin {
 		Villager self = (Villager) (Object) this;
 		VillagerData data = self.getVillagerData();
 		data.profession().unwrapKey().ifPresent(profession -> ExtraItemSources.addTradeSet(
-			(AbstractVillagerInvoker) self, level, self.getOffers(), profession.identifier().getPath() + "/level_" + data.level()
+			(AbstractVillagerInvoker) self, level, self.getOffers(), profession.location().getPath() + "/level_" + data.level()
 		));
 		if (data.level() == 2 && data.profession().is(VillagerProfession.ARMORER)) {
 			((AbstractVillagerInvoker) self).cubism$addOffersFromTradeSet(level, self.getOffers(), HEAVY_UPGRADE_TRADE);

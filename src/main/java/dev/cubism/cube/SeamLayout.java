@@ -17,7 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -927,7 +927,7 @@ public final class SeamLayout {
 				long dx = Math.max(0, Math.abs(x - (chunkX * 16 + 8)) - 8);
 				long dz = Math.max(0, Math.abs(z - (chunkZ * 16 + 8)) - 8);
 				if (dx * dx + dz * dz <= (long) reach * reach) {
-					out.add(ChunkPos.pack(chunkX, chunkZ));
+					out.add(ChunkPos.asLong(chunkX, chunkZ));
 				}
 			}
 		}
@@ -961,7 +961,7 @@ public final class SeamLayout {
 					int floor = this.centerY + Math.max(Math.abs(midX - offset), Math.abs(midZ)) - 8;
 					long dy = viewer[1] - Math.clamp(viewer[1], floor, top);
 					if (dx * dx + dy * dy + dz * dz <= (long) reach * reach) {
-						out.add(ChunkPos.pack(chunkX, chunkZ));
+						out.add(ChunkPos.asLong(chunkX, chunkZ));
 					}
 				}
 			}

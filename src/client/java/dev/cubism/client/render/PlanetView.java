@@ -21,9 +21,9 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -35,9 +35,9 @@ public final class PlanetView {
 	/** In the sky pass, drawn after the stars and before the air. */
 	static final RenderPipeline PIPELINE = RenderPipelines.register(
 		RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
-			.withLocation(Identifier.fromNamespaceAndPath("cubism", "pipeline/planet"))
-			.withVertexShader(Identifier.fromNamespaceAndPath("cubism", "core/planet"))
-			.withFragmentShader(Identifier.fromNamespaceAndPath("cubism", "core/planet"))
+			.withLocation(ResourceLocation.fromNamespaceAndPath("cubism", "pipeline/planet"))
+			.withVertexShader(ResourceLocation.fromNamespaceAndPath("cubism", "core/planet"))
+			.withFragmentShader(ResourceLocation.fromNamespaceAndPath("cubism", "core/planet"))
 			.withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
 			.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
 			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
@@ -55,7 +55,7 @@ public final class PlanetView {
 	 * 255 over a cold biome. Row 64 holds the edge rounding of the mesh at x 0 and the highest top at x 1, in the same
 	 * two bytes.
 	 */
-	public static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("cubism", "dynamic/planet");
+	public static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("cubism", "dynamic/planet");
 	private static final int TEXTURE_OFFSET = 1024;
 	private static @Nullable DynamicTexture texture;
 
