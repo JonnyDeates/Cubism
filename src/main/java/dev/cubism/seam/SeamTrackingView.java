@@ -35,7 +35,8 @@ public record SeamTrackingView(
 	 */
 	public void addTickets(ServerLevel level, ServerPlayer player) {
 		for (long chunk : this.nearSeamChunks) {
-			level.getChunkSource().addTicketWithRadius(CubismMod.SEAM_TICKET, new ChunkPos(chunk), 1);
+			ChunkPos pos = new ChunkPos(chunk);
+			level.getChunkSource().addRegionTicket(CubismMod.SEAM_TICKET, pos, 1, pos);
 		}
 		LongSet reached = this.seamChunks;
 		int loaded = this.loadedRings(level);
@@ -46,12 +47,14 @@ public record SeamTrackingView(
 		}
 		for (long chunk : this.seamChunks) {
 			if (reached.contains(chunk)) {
-				level.getChunkSource().addTicketWithRadius(CubismMod.SEAM_TICKET, new ChunkPos(chunk), 1);
+				ChunkPos pos = new ChunkPos(chunk);
+				level.getChunkSource().addRegionTicket(CubismMod.SEAM_TICKET, pos, 1, pos);
 			}
 		}
 		for (long chunk : this.simulatedSeamChunks) {
 			if (reached.contains(chunk)) {
-				level.getChunkSource().addTicketWithRadius(CubismMod.SEAM_SIMULATION_TICKET, new ChunkPos(chunk), 2);
+				ChunkPos pos = new ChunkPos(chunk);
+				level.getChunkSource().addRegionTicket(CubismMod.SEAM_SIMULATION_TICKET, pos, 2, pos);
 			}
 		}
 	}
