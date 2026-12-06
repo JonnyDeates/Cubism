@@ -5,13 +5,15 @@ import dev.cubism.client.render.CubeShade;
 import dev.cubism.client.compat.sodium.ShadeSlice;
 import dev.cubism.seam.SeamStates;
 import dev.cubism.cube.SeamLayout;
+import java.util.Arrays;
 import net.caffeinemc.mods.sodium.client.world.LevelSlice;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.CardinalLighting;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -23,29 +25,34 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * The mesher of Sodium reads blocks and light through its slice of the level. A section next to a seam reads the
  * blocks of the neighbor face as the vanilla mesher does, see {@code RenderSectionRegionMixin}, and shades the faces of
  * a block over a rounded edge by their direction to the surface, see {@link CubeShade}.
+ *
+ * <p>Most targets implement the level interfaces of Minecraft, whose names are obfuscated outside the development
+ * environment, so this mixin is remapped.
  */
-@Mixin(value = LevelSlice.class, remap = false)
+@Mixin(LevelSlice.class)
 public abstract class LevelSliceMixin implements ShadeSlice {
-	@Shadow private ClientLevel level;
+	@Shadow(remap = false) @Final private ClientLevel level;
 
 	@Unique private final BlockPos.MutableBlockPos cubism$shadePos = new BlockPos.MutableBlockPos();
 	@Unique private boolean cubism$shadeSet;
-	@Unique private @Nullable CardinalLighting cubism$shade;
+	/** The shade of each direction of the block at the shade position, unshaded and shaded, or NaN until asked. */
+	@Unique private final float[] cubism$shade = new float[Direction.values().length * 2];
 
 	@Override
 	public void cubism$setShadePos(int x, int y, int z) {
 		this.cubism$shadePos.set(x, y, z);
 		this.cubism$shadeSet = true;
-		this.cubism$shade = null;
+		Arrays.fill(this.cubism$shade, Float.NaN);
 	}
 
-	@Inject(method = "cardinalLighting", at = @At("HEAD"), cancellable = true)
-	private void cubism$shadeOverEdge(CallbackInfoReturnable<CardinalLighting> cir) {
+	@Inject(method = "getShade", at = @At("HEAD"), cancellable = true)
+	private void cubism$shadeOverEdge(Direction direction, boolean shaded, CallbackInfoReturnable<Float> cir) {
 		if (this.cubism$shadeSet && SeamClient.layout != null) {
-			if (this.cubism$shade == null) {
-				this.cubism$shade = CubeShade.at(this.level.cardinalLighting(), this.cubism$shadePos);
+			int i = direction.ordinal() * 2 + (shaded ? 1 : 0);
+			if (Float.isNaN(this.cubism$shade[i])) {
+				this.cubism$shade[i] = CubeShade.shade(this.level, this.cubism$shadePos, direction, shaded);
 			}
-			cir.setReturnValue(this.cubism$shade);
+			cir.setReturnValue(this.cubism$shade[i]);
 		}
 	}
 

@@ -15,21 +15,23 @@ import xaero.hud.minimap.waypoint.WaypointTeleport;
  */
 @Mixin(value = WaypointTeleport.class, remap = false)
 public abstract class WaypointTeleportMixin {
+	// The descriptor holds a class of Minecraft, whose name is obfuscated outside the development environment, so the
+	// injectors are remapped.
 	private static final String TELEPORT = "teleportToWaypoint(Lxaero/common/minimap/waypoints/Waypoint;Lxaero/hud/minimap/world/MinimapWorld;Lnet/minecraft/client/gui/screens/Screen;Z)V";
 
-	@WrapOperation(method = TELEPORT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getX()I"))
+	@WrapOperation(method = TELEPORT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getX()I"), remap = true)
 	private int cubism$cubeX(Waypoint waypoint, Operation<Integer> original) {
 		BlockPos cube = XaeroWaypoints.cube(waypoint);
 		return cube != null ? cube.getX() : original.call(waypoint);
 	}
 
-	@WrapOperation(method = TELEPORT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getY()I"))
+	@WrapOperation(method = TELEPORT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getY()I"), remap = true)
 	private int cubism$cubeY(Waypoint waypoint, Operation<Integer> original) {
 		BlockPos cube = XaeroWaypoints.cube(waypoint);
 		return cube != null ? cube.getY() : original.call(waypoint);
 	}
 
-	@WrapOperation(method = TELEPORT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getZ()I"))
+	@WrapOperation(method = TELEPORT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getZ()I"), remap = true)
 	private int cubism$cubeZ(Waypoint waypoint, Operation<Integer> original) {
 		BlockPos cube = XaeroWaypoints.cube(waypoint);
 		return cube != null ? cube.getZ() : original.call(waypoint);
@@ -40,7 +42,7 @@ public abstract class WaypointTeleportMixin {
 	 * sideways axis on another face. The cube position then uses the height of the player above the waypoint face.
 	 * The first check of the method, the warning about an unknown height, stays as it is.
 	 */
-	@WrapOperation(method = TELEPORT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;isYIncluded()Z", ordinal = 1))
+	@WrapOperation(method = TELEPORT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;isYIncluded()Z", ordinal = 1), remap = true)
 	private boolean cubism$cubeHasHeight(Waypoint waypoint, Operation<Boolean> original) {
 		return XaeroWaypoints.cube(waypoint) != null || original.call(waypoint);
 	}

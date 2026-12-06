@@ -15,28 +15,30 @@ import xaero.hud.minimap.waypoint.render.world.WaypointWorldRenderer;
  */
 @Mixin(value = WaypointWorldRenderer.class, remap = false)
 public abstract class WaypointWorldRendererMixin {
-	private static final String RENDER_ELEMENT = "renderElement(Lxaero/common/minimap/waypoints/Waypoint;ZZDFDDLxaero/hud/minimap/element/render/MinimapElementRenderInfo;Lxaero/hud/minimap/element/render/MinimapElementGraphics;Lxaero/lib/client/graphics/XaeroBufferProvider;)Z";
+	// The descriptor holds classes of Minecraft, whose names are obfuscated outside the development environment, so the
+	// injectors are remapped.
+	private static final String RENDER_ELEMENT = "renderElement(Lxaero/common/minimap/waypoints/Waypoint;ZZDFDDLxaero/hud/minimap/element/render/MinimapElementRenderInfo;Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;)Z";
 
-	@WrapOperation(method = RENDER_ELEMENT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getX(D)I"))
+	@WrapOperation(method = RENDER_ELEMENT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getX(D)I"), remap = true)
 	private int cubism$shownX(Waypoint waypoint, double scale, Operation<Integer> original) {
 		BlockPos shown = XaeroWaypoints.shown(waypoint);
 		return shown != null ? shown.getX() : original.call(waypoint, scale);
 	}
 
-	@WrapOperation(method = RENDER_ELEMENT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getZ(D)I"))
+	@WrapOperation(method = RENDER_ELEMENT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getZ(D)I"), remap = true)
 	private int cubism$shownZ(Waypoint waypoint, double scale, Operation<Integer> original) {
 		BlockPos shown = XaeroWaypoints.shown(waypoint);
 		return shown != null ? shown.getZ() : original.call(waypoint, scale);
 	}
 
-	@WrapOperation(method = RENDER_ELEMENT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getY()I"))
+	@WrapOperation(method = RENDER_ELEMENT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;getY()I"), remap = true)
 	private int cubism$shownY(Waypoint waypoint, Operation<Integer> original) {
 		BlockPos shown = XaeroWaypoints.shown(waypoint);
 		return shown != null ? shown.getY() : original.call(waypoint);
 	}
 
 	/** Without a height, Xaero measures at the height of the viewer, which is a sideways axis on another face. */
-	@WrapOperation(method = RENDER_ELEMENT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;isYIncluded()Z"))
+	@WrapOperation(method = RENDER_ELEMENT, at = @At(value = "INVOKE", target = "Lxaero/common/minimap/waypoints/Waypoint;isYIncluded()Z"), remap = true)
 	private boolean cubism$shownHasHeight(Waypoint waypoint, Operation<Boolean> original) {
 		return XaeroWaypoints.shown(waypoint) != null || original.call(waypoint);
 	}
