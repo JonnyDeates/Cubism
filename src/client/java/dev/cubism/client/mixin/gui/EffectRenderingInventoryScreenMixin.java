@@ -1,7 +1,7 @@
 package dev.cubism.client.mixin.gui;
 
 import dev.cubism.gravity.GravityLock;
-import net.minecraft.client.gui.screens.inventory.EffectsInInventory;
+import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** A level of Steadfast that forces a face shows the face, "Steadfast (Up)", not a level number. */
-@Mixin(EffectsInInventory.class)
-public abstract class EffectsInInventoryMixin {
+@Mixin(EffectRenderingInventoryScreen.class)
+public abstract class EffectRenderingInventoryScreenMixin {
 	@Inject(method = "getEffectName", at = @At("HEAD"), cancellable = true)
 	private void cubism$steadfastFace(MobEffectInstance effect, CallbackInfoReturnable<Component> cir) {
 		int amplifier = effect.getAmplifier();
