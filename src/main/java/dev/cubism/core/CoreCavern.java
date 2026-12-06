@@ -1,16 +1,15 @@
 package dev.cubism.core;
 
-import com.mojang.serialization.MapCodec;
 import dev.cubism.cube.SeamLayout;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
 /**
  * The face of the inner bedrock cube. The caves of the terrain reach down to it (see {@code CubeCoreFloorFunction}),
@@ -19,8 +18,8 @@ import net.minecraft.world.level.levelgen.feature.Feature;
  * air next to it starts with heavy cores grown. Each cube position is written by the face that owns it, and the air
  * is read in the frame of that face, so air across a diagonal is not seen by the owner of an edge block.
  */
-public record CoreCavern() implements Feature {
-	public static final MapCodec<CoreCavern> CODEC = MapCodec.unit(CoreCavern::new);
+public class CoreCavern extends Feature<NoneFeatureConfiguration> {
+	public static final CoreCavern INSTANCE = new CoreCavern();
 
 	/**
 	 * The cube face is the second block of the vanilla bedrock band, and the vanilla rule scatters the rest of the band
@@ -52,13 +51,14 @@ public record CoreCavern() implements Feature {
 	/** Budding bedrock also grows a little in from an edge, so that a small core, with short edges, has enough of it. */
 	private static final int EDGE_REACH = 3;
 
-	@Override
-	public MapCodec<CoreCavern> codec() {
-		return CODEC;
+	public CoreCavern() {
+		super(NoneFeatureConfiguration.CODEC);
 	}
 
 	@Override
-	public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
+	public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
+		WorldGenLevel level = context.level();
+		BlockPos origin = context.origin();
 		SeamLayout layout = SeamLayout.of(level.getLevel());
 		if (layout == null || layout.nether || !layout.inRegion(origin.getX(), origin.getZ())) {
 			return false;

@@ -1,7 +1,7 @@
 package dev.cubism.cube;
 
 import com.mojang.math.OctahedralGroup;
-import org.joml.Vector3i;
+import net.minecraft.core.Vec3i;
 import dev.cubism.CubismMod;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import dev.cubism.time.CubeTime;
@@ -516,10 +516,10 @@ public final class SeamLayout {
 		}
 		int[] m = this.motion(fromFace, toFace);
 		for (OctahedralGroup group : OctahedralGroup.values()) {
-			Vector3i x = group.rotate(new Vector3i(1, 0, 0));
-			Vector3i y = group.rotate(new Vector3i(0, 1, 0));
-			Vector3i z = group.rotate(new Vector3i(0, 0, 1));
-			if (x.x == m[0] && x.y == m[3] && x.z == m[6] && y.x == m[1] && y.y == m[4] && y.z == m[7] && z.x == m[2] && z.y == m[5] && z.z == m[8]) {
+			Vec3i x = group.rotate(Direction.EAST).getNormal();
+			Vec3i y = group.rotate(Direction.UP).getNormal();
+			Vec3i z = group.rotate(Direction.SOUTH).getNormal();
+			if (x.getX() == m[0] && x.getY() == m[3] && x.getZ() == m[6] && y.getX() == m[1] && y.getY() == m[4] && y.getZ() == m[7] && z.getX() == m[2] && z.getY() == m[5] && z.getZ() == m[8]) {
 				this.blockRotations[fromFace][toFace] = group;
 				return group;
 			}

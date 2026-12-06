@@ -13,19 +13,21 @@ import dev.cubism.CubismMod;
 import dev.cubism.core.CoreCavern;
 import dev.cubism.worldgen.CubeSettings;
 import dev.cubism.worldgen.FlatLayers;
+import dev.cubism.worldgen.SeamNoiseChunk;
 import dev.cubism.worldgen.structure.SeamFold;
-import dev.cubism.cube.CubePlanetMath;
 import dev.cubism.cube.SeamLayout;
-import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.CarvingMask;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Aquifer;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.DensityFunctions;
+import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -33,10 +35,8 @@ import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseSettings;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.SpawnTargetPoint;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.levelgen.densityfunction.DensitySamplerSet;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -51,13 +51,9 @@ import org.apache.commons.lang3.mutable.MutableObject;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
-import java.util.Set;
-import net.minecraft.core.Holder;
 import net.minecraft.world.level.StructureManager;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.levelgen.blending.Blender;
-import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
@@ -129,17 +125,24 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 	 * dimension type of its layers sets. The cube keeps its noise settings, by which the mod finds the cube.
 	 */
 	@ModifyExpressionValue(
-		method = {"iterateNoiseColumn", "buildTerrain", "getGenDepth", "getMinY"},
+		method = {"iterateNoiseColumn", "fillFromNoise", "getGenDepth", "getMinY"},
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseGeneratorSettings;noiseSettings()Lnet/minecraft/world/level/levelgen/NoiseSettings;")
 	)
 	private NoiseSettings cubism$deepColumn(NoiseSettings original) {
+		return this.cubism$columnOf(original);
+	}
+
+	@Unique
+	private NoiseSettings cubism$columnOf(NoiseSettings original) {
 		NoiseSettings column = this.cubism$column;
 		if (column == null) {
 			CubeSettings settings = this.cubism$settings;
 			int minY = settings == null || !((NoiseBasedChunkGenerator) (Object) this).generatorSettings().is(CubismMod.SEAM_SETTINGS)
 				? original.minY()
 				: Math.min(original.minY(), settings.columnMinY());
-			column = minY == original.minY() ? original : NoiseSettings.create(minY, original.height() + original.minY() - minY);
+			column = minY == original.minY() ? original : NoiseSettings.create(
+				minY, original.height() + original.minY() - minY, original.noiseSizeHorizontal(), original.noiseSizeVertical()
+			);
 			this.cubism$column = column;
 		}
 		return column;
@@ -147,35 +150,74 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 
 	/** A chunk fills its terrain from its {@link SeamLayout#generationFloor}. The noise under it was wasted work. */
 	@ModifyExpressionValue(
-		method = "buildTerrain",
+		method = "fillFromNoise",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseSettings;clampToHeightAccessor(Lnet/minecraft/world/level/LevelHeightAccessor;)Lnet/minecraft/world/level/levelgen/NoiseSettings;")
 	)
 	private NoiseSettings cubism$fromWedgeFloor(NoiseSettings column, @Local(argsOnly = true) ChunkAccess chunk) {
+		return this.cubism$floorOf(column, chunk);
+	}
+
+	@Unique
+	private NoiseSettings cubism$floorOf(NoiseSettings column, ChunkAccess chunk) {
 		SeamLayout layout = SeamLayout.of((NoiseBasedChunkGenerator) (Object) this);
 		int minY = layout == null ? Integer.MIN_VALUE : layout.generationFloor(chunk.getPos());
 		if (minY <= column.minY()) {
 			return column;
 		}
-		return new NoiseSettings(minY, Math.max(0, column.minY() + column.height() - minY));
+		return new NoiseSettings(minY, Math.max(0, column.minY() + column.height() - minY), column.noiseSizeHorizontal(), column.noiseSizeVertical());
+	}
+
+	/**
+	 * The noise chunk of a chunk is made once, at the biome step, and the terrain fill indexes its cells with the column
+	 * of {@link #cubism$fromWedgeFloor}. Vanilla makes it with the column of the noise settings, so it gets the same
+	 * column here. Its aquifer also gets the sea of {@link #cubism$seaInsteadOfBarrier}.
+	 */
+	@WrapOperation(
+		method = "createNoiseChunk",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseChunk;forChunk(Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/DensityFunctions$BeardifierOrMarker;Lnet/minecraft/world/level/levelgen/NoiseGeneratorSettings;Lnet/minecraft/world/level/levelgen/Aquifer$FluidPicker;Lnet/minecraft/world/level/levelgen/blending/Blender;)Lnet/minecraft/world/level/levelgen/NoiseChunk;")
+	)
+	private NoiseChunk cubism$seamNoiseChunk(
+		ChunkAccess chunk, RandomState randomState, DensityFunctions.BeardifierOrMarker beardifier, NoiseGeneratorSettings settings,
+		Aquifer.FluidPicker fluids, Blender blender, Operation<NoiseChunk> original
+	) {
+		SeamLayout layout = SeamLayout.of((NoiseBasedChunkGenerator) (Object) this);
+		if (layout == null) {
+			return original.call(chunk, randomState, beardifier, settings, fluids, blender);
+		}
+		NoiseSettings column = this.cubism$floorOf(this.cubism$columnOf(settings.noiseSettings()).clampToHeightAccessor(chunk), chunk);
+		ChunkPos pos = chunk.getPos();
+		NoiseChunk noiseChunk = new NoiseChunk(
+			16 / column.getCellWidth(), randomState, pos.getMinBlockX(), pos.getMinBlockZ(), column, beardifier, settings, fluids, blender
+		);
+		((SeamNoiseChunk) noiseChunk).cubism$setSubstance((aquifer, context, density) -> this.cubism$seaInsteadOfBarrier(layout, aquifer, context, density));
+		return noiseChunk;
 	}
 
 	/**
 	 * Caves are carved with the aquifer of the terrain step, which holds only the part of the column that
 	 * {@link #cubism$fromWedgeFloor} fills. A cave under it would read past the aquifer, and that part is cleared anyway.
 	 */
-	@WrapOperation(
-		method = "applyCarvingMask",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/CarvingMask;visit(Lnet/minecraft/world/level/chunk/CarvingMask$Visitor;)V")
+	@ModifyExpressionValue(
+		method = "applyCarvers",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseChunk;aquifer()Lnet/minecraft/world/level/levelgen/Aquifer;")
 	)
-	private void cubism$noCaveUnderColumn(
-		CarvingMask mask, CarvingMask.Visitor visitor, Operation<Void> original, @Local(argsOnly = true) NoiseChunk noiseChunk
-	) {
-		int minY = noiseChunk.volume().minBlockY();
-		original.call(mask, (CarvingMask.Visitor) (x, z, bottomY, topY) -> {
-			if (topY >= minY) {
-				visitor.visitColumn(x, z, Math.max(bottomY, minY), topY);
+	private Aquifer cubism$noCaveUnderColumn(Aquifer aquifer, @Local(argsOnly = true) ChunkAccess chunk) {
+		SeamLayout layout = SeamLayout.of((NoiseBasedChunkGenerator) (Object) this);
+		int minY = layout == null ? Integer.MIN_VALUE : layout.generationFloor(chunk.getPos());
+		if (minY == Integer.MIN_VALUE) {
+			return aquifer;
+		}
+		return new Aquifer() {
+			@Override
+			public @Nullable BlockState computeSubstance(DensityFunction.FunctionContext context, double density) {
+				return context.blockY() < minY ? null : aquifer.computeSubstance(context, density);
 			}
-		});
+
+			@Override
+			public boolean shouldScheduleFluidUpdate() {
+				return aquifer.shouldScheduleFluidUpdate();
+			}
+		};
 	}
 
 	@Override
@@ -217,12 +259,13 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 			BlockState fluid = generator.generatorSettings().value().defaultFluid();
 			return (x, y, z) -> {
 				Aquifer.FluidStatus status = picker.computeFluid(x, y, z);
-				if (status.fluidType().is(Blocks.LAVA)) {
+				BlockState statusFluid = ((FluidStatusAccessor) (Object) status).cubism$fluidType();
+				if (statusFluid.is(Blocks.LAVA)) {
 					if (layout.nether) {
 						return status;
 					}
 					if (cubism$inLavaSea(layout, x, y, z)) {
-						return new Aquifer.FluidStatus(layout.centerY + layout.innerBedrockRadius + CoreCavern.BEDROCK_TOP + CoreCavern.LAVA_SEA_HEIGHT + 1, status.fluidType());
+						return new Aquifer.FluidStatus(layout.centerY + layout.innerBedrockRadius + CoreCavern.BEDROCK_TOP + CoreCavern.LAVA_SEA_HEIGHT + 1, statusFluid);
 					}
 				}
 				return new Aquifer.FluidStatus(layout.seaLevelAt(x, z, seaLevel), fluid);
@@ -282,7 +325,7 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 		int top = Math.max(a, Math.max(b, c));
 		int across = a + b + c - top - Math.min(a, Math.min(b, c));
 		double k = (double) half / Math.max(1, top) / LAVA_SHORE_WAVELENGTH;
-		float wobble = LAVA_SHORE_NOISE.get(cube[0] * k, (cube[1] - centerY) * k, cube[2] * k) * LAVA_SHORE_WOBBLE;
+		float wobble = (float) LAVA_SHORE_NOISE.getValue(cube[0] * k, (cube[1] - centerY) * k, cube[2] * k) * LAVA_SHORE_WOBBLE;
 		return across - (half - CoreCavern.LAVA_SEA_EDGE_MARGIN) + wobble;
 	}
 
@@ -323,20 +366,16 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 	 * cell in from the band: a cell centered past the edge has no sea, and with a small rounding its barrier stood on
 	 * the face, short of the band, as strips of land along the diagonal.
 	 */
-	@WrapOperation(
-		method = "doFill",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/Aquifer;computeSubstance(IIID)Lnet/minecraft/world/level/block/state/BlockState;")
-	)
-	private @Nullable BlockState cubism$seaInsteadOfBarrier(Aquifer aquifer, int x, int y, int z, double density, Operation<BlockState> original) {
-		BlockState state = original.call(aquifer, x, y, z, density);
+	@Unique
+	private @Nullable BlockState cubism$seaInsteadOfBarrier(SeamLayout layout, Aquifer aquifer, DensityFunction.FunctionContext context, double density) {
+		BlockState state = aquifer.computeSubstance(context, density);
 		if (density > 0.0) {
 			return state;
 		}
 		NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) (Object) this;
-		SeamLayout layout = SeamLayout.of(generator);
-		if (layout == null) {
-			return state;
-		}
+		int x = context.blockX();
+		int y = context.blockY();
+		int z = context.blockZ();
 		if (!layout.nether) {
 			BlockState shore = cubism$lavaShore(layout, x, y, z, state);
 			if (shore != state) {
@@ -351,7 +390,7 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 				return state;
 			}
 			Aquifer.FluidStatus sea = this.globalFluidPicker.get().computeFluid(x, y, z);
-			return Math.abs(y - sea.fluidLevel()) <= SEA_BARRIER_RANGE ? sea.at(y) : state;
+			return Math.abs(y - ((FluidStatusAccessor) (Object) sea).cubism$fluidLevel()) <= SEA_BARRIER_RANGE ? sea.at(y) : state;
 		}
 		// The aquifer cell at the edge reaches one cell in from the band, and its low level left air under the sea there.
 		if (!layout.nearEdge(x, z, layout.edgeRounding() + AQUIFER_CELL_WIDTH)) {
@@ -359,42 +398,7 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 		}
 		Aquifer.FluidStatus sea = this.globalFluidPicker.get().computeFluid(x, y, z);
 		// Above the flat sea level and deeper than the surface layer, the aquifer keeps its own water and dry caves.
-		return y >= sea.fluidLevel() - SEA_SURFACE_DEPTH && y < generator.generatorSettings().value().seaLevel() ? sea.at(y) : state;
-	}
-
-	/**
-	 * Vanilla searches up to 2048 blocks from the origin for land, which leads into other face regions and the space
-	 * between wedges. Here the search stays near the center of the spawn face, away from the mountain rims of the
-	 * edges. The fitness is the vanilla one.
-	 */
-	@WrapOperation(
-		method = "getOrigin",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseSpawnFinder;findSpawnPosition(Ljava/util/List;Lnet/minecraft/world/level/levelgen/densityfunction/DensitySamplerSet;)Lnet/minecraft/core/BlockPos;")
-	)
-	private BlockPos cubism$spawnOnTopFace(List<SpawnTargetPoint> targets, DensitySamplerSet samplers, Operation<BlockPos> original) {
-		SeamLayout layout = SeamLayout.of((NoiseBasedChunkGenerator) (Object) this);
-		if (layout == null) {
-			return original.call(targets, samplers);
-		}
-		// Past Huge, the search stays near the face center: a Planetary face has a billion candidate columns.
-		int limit = Math.min(layout.radius / 2, 1024);
-		int offset = layout.offsetX(CubeSettings.of((ChunkGenerator) (Object) this).spawnFaceIndex());
-		BlockPos best = new BlockPos(offset, 0, 0);
-		long bestFitness = Long.MAX_VALUE;
-		for (int x = -limit; x <= limit; x += 16) {
-			for (int z = -limit; z <= limit; z += 16) {
-				long fitness = Long.MAX_VALUE;
-				for (SpawnTargetPoint target : targets) {
-					fitness = Math.min(fitness, target.sampleFitness(samplers, offset + x, 0, z));
-				}
-				fitness = fitness * 2048L * 2048L + (long) x * x + (long) z * z;
-				if (fitness < bestFitness) {
-					bestFitness = fitness;
-					best = new BlockPos(offset + x, 0, z);
-				}
-			}
-		}
-		return best;
+		return y >= ((FluidStatusAccessor) (Object) sea).cubism$fluidLevel() - SEA_SURFACE_DEPTH && y < generator.generatorSettings().value().seaLevel() ? sea.at(y) : state;
 	}
 
 	/**
@@ -402,16 +406,18 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 	 * cleared. Past an edge that space holds the next face, which stands as a wall up to the top of the cube, and a
 	 * village placed on it floats in the sky of that face. The column reads air there, as the generated chunk does.
 	 */
-	@WrapOperation(
+	@ModifyExpressionValue(
 		method = "iterateNoiseColumn",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/Aquifer;computeSubstance(IIID)Lnet/minecraft/world/level/block/state/BlockState;")
+		at = @At(value = "NEW", target = "(ILnet/minecraft/world/level/levelgen/RandomState;IILnet/minecraft/world/level/levelgen/NoiseSettings;Lnet/minecraft/world/level/levelgen/DensityFunctions$BeardifierOrMarker;Lnet/minecraft/world/level/levelgen/NoiseGeneratorSettings;Lnet/minecraft/world/level/levelgen/Aquifer$FluidPicker;Lnet/minecraft/world/level/levelgen/blending/Blender;)Lnet/minecraft/world/level/levelgen/NoiseChunk;")
 	)
-	private @Nullable BlockState cubism$airOutsideWedge(Aquifer aquifer, int x, int y, int z, double density, Operation<BlockState> original) {
+	private NoiseChunk cubism$airOutsideWedge(NoiseChunk noiseChunk) {
 		SeamLayout layout = SeamLayout.of((NoiseBasedChunkGenerator) (Object) this);
-		if (layout != null && !layout.insideWedge(x, y, z)) {
-			return Blocks.AIR.defaultBlockState();
+		if (layout != null) {
+			((SeamNoiseChunk) noiseChunk).cubism$setSubstance((aquifer, context, density) ->
+				layout.insideWedge(context.blockX(), context.blockY(), context.blockZ()) ? aquifer.computeSubstance(context, density) : Blocks.AIR.defaultBlockState()
+			);
 		}
-		return original.call(aquifer, x, y, z, density);
+		return noiseChunk;
 	}
 
 	/**
@@ -434,14 +440,38 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 	}
 
 	/** Space and the chunks past every face region have no terrain, see {@code SpaceChunksMixin}. */
-	@Inject(method = "buildTerrain", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "fillFromNoise", at = @At("HEAD"), cancellable = true)
 	private void cubism$noTerrainInEmptyChunks(
-		ChunkAccess chunk, Blender blender, RandomState randomState, StructureManager structureManager, BiomeManager biomeManager,
-		@Nullable WorldGenRegion carverRegion, Set<Holder<Biome>> possibleBiomes, CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir
+		Blender blender, RandomState randomState, StructureManager structureManager, ChunkAccess chunk, CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir
 	) {
 		SeamLayout layout = SeamLayout.of((NoiseBasedChunkGenerator) (Object) this);
 		if (layout != null && layout.emptyChunk(chunk.getPos())) {
 			cir.setReturnValue(CompletableFuture.completedFuture(chunk));
+		}
+	}
+
+	/** An empty chunk has no surface, and a flat cube skips the surface rules: {@link #fillFlat} sets every block. */
+	@Inject(
+		method = "buildSurface(Lnet/minecraft/server/level/WorldGenRegion;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;)V",
+		at = @At("HEAD"),
+		cancellable = true
+	)
+	private void cubism$noSurface(WorldGenRegion region, StructureManager structureManager, RandomState randomState, ChunkAccess chunk, CallbackInfo ci) {
+		SeamLayout layout = SeamLayout.of((NoiseBasedChunkGenerator) (Object) this);
+		if (layout != null && (layout.flat() != null || layout.emptyChunk(chunk.getPos()))) {
+			ci.cancel();
+		}
+	}
+
+	/** An empty chunk has no caves, and neither has a flat cube. */
+	@Inject(method = "applyCarvers", at = @At("HEAD"), cancellable = true)
+	private void cubism$noCaves(
+		WorldGenRegion region, long seed, RandomState randomState, BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunk,
+		GenerationStep.Carving step, CallbackInfo ci
+	) {
+		SeamLayout layout = SeamLayout.of((NoiseBasedChunkGenerator) (Object) this);
+		if (layout != null && (layout.flat() != null || layout.emptyChunk(chunk.getPos()))) {
+			ci.cancel();
 		}
 	}
 
@@ -453,27 +483,28 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 		}
 	}
 
-	@ModifyReturnValue(method = "buildTerrain", at = @At("RETURN"))
-	private CompletableFuture<ChunkAccess> cubism$clearOutsideWedge(CompletableFuture<ChunkAccess> future) {
+	/** The caves are the last part of the terrain. A flat cube has none, so its terrain ends with the noise. */
+	@ModifyReturnValue(method = "fillFromNoise", at = @At("RETURN"))
+	private CompletableFuture<ChunkAccess> cubism$fillFlat(CompletableFuture<ChunkAccess> future) {
 		SeamLayout layout = SeamLayout.of((NoiseBasedChunkGenerator) (Object) this);
-		if (layout == null) {
+		if (layout == null || layout.flat() == null) {
 			return future;
 		}
 		return future.thenApply(chunk -> {
-			if (layout.flat() != null) {
-				fillFlat(chunk, layout, layout.flat());
-			}
+			fillFlat(chunk, layout, layout.flat());
 			clearOutsideWedge(chunk, layout);
 			return chunk;
 		});
 	}
 
-	/** A flat cube skips the surface rules and the caves: {@link #fillFlat} sets every block. */
-	@Inject(method = {"buildSurface", "generateCarvers"}, at = @At("HEAD"), cancellable = true)
-	private void cubism$flatSkips(CallbackInfo ci) {
+	@Inject(method = "applyCarvers", at = @At("TAIL"))
+	private void cubism$clearOutsideWedge(
+		WorldGenRegion region, long seed, RandomState randomState, BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunk,
+		GenerationStep.Carving step, CallbackInfo ci
+	) {
 		SeamLayout layout = SeamLayout.of((NoiseBasedChunkGenerator) (Object) this);
-		if (layout != null && layout.flat() != null) {
-			ci.cancel();
+		if (layout != null) {
+			clearOutsideWedge(chunk, layout);
 		}
 	}
 

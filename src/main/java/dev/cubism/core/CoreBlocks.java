@@ -1,12 +1,10 @@
 package dev.cubism.core;
 
 import dev.cubism.CubismMod;
-import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -27,18 +25,16 @@ public final class CoreBlocks {
 	private CoreBlocks() {}
 
 	public static void register() {
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.NATURAL_BLOCKS).register(output -> output.insertAfter(Items.BUDDING_AMETHYST, BUDDING_BEDROCK_ITEM));
+		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.NATURAL_BLOCKS).register(entries -> entries.addAfter(Items.BUDDING_AMETHYST, BUDDING_BEDROCK_ITEM));
 	}
 
 	private static Block block(String name, BlockBehaviour.Properties properties, Function<BlockBehaviour.Properties, Block> factory) {
 		ResourceLocation id = ResourceLocation.fromNamespaceAndPath(CubismMod.MOD_ID, name);
-		return Registry.register(BuiltInRegistries.BLOCK, id, factory.apply(properties.setId(ResourceKey.create(Registries.BLOCK, id))));
+		return Registry.register(BuiltInRegistries.BLOCK, id, factory.apply(properties));
 	}
 
 	private static Item item(Block block) {
 		ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
-		return Registry.register(
-			BuiltInRegistries.ITEM, id, new BlockItem(block, new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).useBlockDescriptionPrefix())
-		);
+		return Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(block, new Item.Properties()));
 	}
 }
