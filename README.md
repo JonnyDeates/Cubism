@@ -1,4 +1,4 @@
-<p align="center"><img src="src/main/resources/assets/cubism/icon.png" width="160" alt="Cubism logo"></p>
+<p align="center"><img src="common/src/main/resources/assets/cubism/icon.png" width="160" alt="Cubism logo"></p>
 
 <h1 align="center">Cubism<br>
 <a href="https://www.curseforge.com/minecraft/mc-mods/cubism"><img src="https://img.shields.io/badge/CurseForge-Cubism-F16436?logo=curseforge&logoColor=white&style=flat" alt="Cubism on CurseForge"></a>
@@ -51,13 +51,19 @@ To write the load timeline on a dedicated server, start the server with `-Dcubis
 
 ## Build
 
-1. Install Java 25.
+1. Install Java 25 and Java 21. Gradle runs on Java 25. The `common` and `neoforge` projects need Java 21 to set up Minecraft.
 2. Clone this repository.
 3. Run `./gradlew build`.
 
-The mod jar is in `build/libs`.
+The Fabric jar is in `fabric/build/libs`. To build one loader, run `./gradlew :fabric:build` or `./gradlew :neoforge:build`. The NeoForge jar does not work yet.
 
-To copy each build into the mods folder of a test instance, add this line to `~/.gradle/gradle.properties`:
+If Gradle does not find Java 21, add its path to `~/.gradle/gradle.properties`:
+
+```properties
+org.gradle.java.installations.paths=/path/to/jdk-21
+```
+
+To copy each Fabric build into the mods folder of a test instance, add this line to `~/.gradle/gradle.properties`:
 
 ```properties
 cubism.deployDir=/path/to/instance/mods

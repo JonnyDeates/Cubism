@@ -1,0 +1,93 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap'
+	id 'maven-publish'
+}
+
+// The jar keeps the name it had before the loaders were split, so that a deploy replaces the old jar.
+base {
+	archivesName = 'cubism'
+}
+
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter {
+			includeGroup "maven.modrinth"
+		}
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"cubism" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+// The common code compiles into this jar, so that Loom remaps its mixins with the rest. The split source sets keep
+// the server code of common away from the client classes here too.
+def common = rootProject.file('common/src')
+tasks.named('compileJava', JavaCompile) {
+	source(new File(common, 'main/java'))
+}
+tasks.named('compileClientJava', JavaCompile) {
+	source(new File(common, 'client/java'))
+}
+tasks.named('processResources', ProcessResources) {
+	from(new File(common, 'main/resources'))
+}
+tasks.named('processClientResources', ProcessResources) {
+	from(new File(common, 'client/resources'))
+}
+tasks.named('sourcesJar', Jar) {
+	from(new File(common, 'main/java'))
+	from(new File(common, 'client/java'))
+	from(new File(common, 'main/resources'))
+	from(new File(common, 'client/resources'))
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Compiled against only. The mod works without them, and their mixins apply only when they are loaded.
+	modClientCompileOnly "maven.modrinth:sodium:${project.sodium_version}"
+	modClientCompileOnly "maven.modrinth:iris:${project.iris_version}"
+	modCompileOnly "maven.modrinth:lithostitched:${project.lithostitched_version}"
+	modCompileOnly "maven.modrinth:chunky:${project.chunky_version}"
+	modClientCompileOnly "maven.modrinth:entityculling:${project.entityculling_version}"
+	modClientCompileOnly "maven.modrinth:xaeros-minimap:${project.xaerominimap_version}"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+// Set cubism.deployDir in ~/.gradle/gradle.properties to copy each build into the mods folder of a test instance.
+def deployDir = providers.gradleProperty('cubism.deployDir')
+if (deployDir.isPresent()) {
+	tasks.register('deployToInstance', Copy) {
+		dependsOn tasks.named('jar')
+		from(tasks.named('jar').flatMap { it.archiveFile })
+		into(deployDir.get())
+	}
+
+	tasks.named('build') {
+		finalizedBy('deployToInstance')
+	}
+}

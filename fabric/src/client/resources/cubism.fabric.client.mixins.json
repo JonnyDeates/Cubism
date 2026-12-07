@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "dev.cubism.fabric.client.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"IndigoAoCalculatorMixin",
+		"IndigoRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

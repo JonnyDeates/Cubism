@@ -1,0 +1,49 @@
+plugins {
+	id 'net.neoforged.moddev'
+}
+
+base {
+	archivesName = 'cubism-neoforge'
+}
+
+neoForge {
+	version = project.neoforge_version
+
+	runs {
+		client {
+			client()
+		}
+		server {
+			server()
+		}
+	}
+
+	mods {
+		"cubism" {
+			sourceSet sourceSets.main
+		}
+	}
+}
+
+// The common code compiles into this jar, as in the Fabric build. NeoForge has one source set for both sides.
+def common = rootProject.file('common/src')
+tasks.named('compileJava', JavaCompile) {
+	source(new File(common, 'main/java'))
+	source(new File(common, 'client/java'))
+}
+tasks.named('processResources', ProcessResources) {
+	from(new File(common, 'main/resources'))
+	from(new File(common, 'client/resources'))
+
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("META-INF/neoforge.mods.toml") {
+		expand "version": version
+	}
+}
+tasks.named('sourcesJar', Jar) {
+	from(new File(common, 'main/java'))
+	from(new File(common, 'client/java'))
+	from(new File(common, 'main/resources'))
+	from(new File(common, 'client/resources'))
+}

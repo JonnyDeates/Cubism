@@ -12,10 +12,13 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 25
+          # Java 21 sets up Minecraft for the common and NeoForge projects. The last version runs Gradle.
+          java-version: |
+            21
+            25
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew build
+      - run: ./gradlew build -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64
       - uses: actions/upload-artifact@v4
         with:
           name: cubism
-          path: build/libs/*.jar
+          path: fabric/build/libs/*.jar

@@ -1,0 +1,38 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/CoolpickB/Cubism/issues"
+
+[[mods]]
+modId = "cubism"
+version = "${version}"
+displayName = "Cubism"
+description = "Makes the overworld one cube planet that floats in empty space."
+authors = "Coolpick"
+displayURL = "https://www.curseforge.com/minecraft/mc-mods/cubism"
+logoFile = "assets/cubism/icon.png"
+
+# TODO(neoforge): the Fabric build turns off some Lithium options in fabric.mod.json (custom.lithium:options). Find how
+# Lithium for NeoForge reads them from a mod, and set them here.
+
+# The mixins of the common code. TODO(neoforge): the configs of the integrations with other mods are in the Fabric
+# project, and their plugin reads the Fabric mod list.
+[[mixins]]
+config = "cubism.mixins.json"
+
+[[mixins]]
+config = "cubism.client.mixins.json"
+
+[[dependencies.cubism]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.cubism]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"

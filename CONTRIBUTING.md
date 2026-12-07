@@ -24,6 +24,16 @@ Most mod conflicts come from this layout. A mod that reads or draws by storage p
 
 ## Where the code is
 
+The mod is built for Fabric and, in time, for NeoForge. The code is in three Gradle projects:
+
+| Project | Contents |
+|---|---|
+| `common` | All code that needs only Minecraft, Mixin and MixinExtras: the features, their mixins, the assets and data, and the mixin configs `cubism.mixins.json` and `cubism.client.mixins.json`. It compiles against vanilla Minecraft, so a class of a loader cannot slip in. `src/main` holds the code of both sides and `src/client` the code of the client only. |
+| `fabric` | The Fabric entrypoints, all code that uses Fabric API, the Indigo mixins, the support for other mods, and `fabric.mod.json`. Its jar also holds the compiled common code. |
+| `neoforge` | The NeoForge entrypoints and `neoforge.mods.toml`. It compiles, but it does not run the mod yet. |
+
+The common code reaches the loader through small interfaces in `dev.cubism.platform` and `dev.cubism.client.platform`: `Platform` for registration, networking and paths, `ClientPlatform` for the client network, and `CompatLinks` for the calls into the support for other mods. Each loader implements them and lists its classes in `META-INF/services`. Events go the other way: the entrypoint of each loader calls the hooks of `CubismMod`, `CubeNetworking` and `CubismClient`. Put new code in `common` unless it needs a loader.
+
 Each package holds one feature. The mixins of a feature are in a subpackage of `mixin` with the same name, for example `mixin.structure`.
 
 | Package | Contents |
@@ -45,22 +55,24 @@ Each package holds one feature. The mixins of a feature are in a subpackage of `
 
 ## Add support for a mod
 
-Each integration has its own package and its own mixin config:
+Each integration has its own package and its own mixin config. The integrations compile against the Fabric jars of the mods, so they are in the `fabric` project for now:
 
 | Part | Location |
 |---|---|
-| Mixins | `src/client/java/dev/cubism/client/compat/<mod id>/mixin/` |
-| Helper classes | `src/client/java/dev/cubism/client/compat/<mod id>/` |
-| Mixin config | `src/client/resources/cubism.compat.<mod id>.mixins.json` |
+| Mixins | `fabric/src/client/java/dev/cubism/client/compat/<mod id>/mixin/` |
+| Helper classes | `fabric/src/client/java/dev/cubism/client/compat/<mod id>/` |
+| Mixin config | `fabric/src/client/resources/cubism.compat.<mod id>.mixins.json` |
+
+The integrations with Chunky and Lithostitched act on the server, so they are in `fabric/src/main` instead. When the common code must call an integration, add the call to `CompatLinks`.
 
 `CompatMixinPlugin` applies a config only when the mod with that id is loaded. It takes the id from the package name, so the package name must be the exact Fabric mod id.
 
 To add an integration:
 
 1. Make the two packages for the mod id.
-2. Copy `cubism.compat.voxy.mixins.json` to a new file for the mod. Change `package` and the list of mixins.
-3. Add the new config to `mixins` in `src/main/resources/fabric.mod.json`, with `"environment": "client"`.
-4. Add the mod to `build.gradle` as `clientCompileOnly` from the Modrinth Maven. Put its version in `gradle.properties`.
+2. Copy `cubism.compat.sodium.mixins.json` to a new file for the mod. Change `package` and the list of mixins.
+3. Add the new config to `mixins` in `fabric/src/main/resources/fabric.mod.json`, with `"environment": "client"`.
+4. Add the mod to `fabric/build.gradle` as `modClientCompileOnly` from the Modrinth Maven. Put its version in `gradle.properties`.
 
 Obey these rules:
 
@@ -86,7 +98,7 @@ Give the pack name and version in the pull request. Add screenshots of an edge a
 
 Do a test in game before you open a pull request. Look at an edge, walk over it, and look at the faces across it. Most bugs show at the seams, not in the middle of a face.
 
-`./gradlew build` also runs the unit tests in `src/test`. Run them alone with `./gradlew test`. They cover the code that needs no running game: the orbits and the flight between planets, the rockets in space, the edge rounding of each planet, and the formats that the mod saves and sends. `GameBootstrap` starts the registries of the game for a test. The mixins do not apply in a test, so a test calls the mod's own code. When you change math that a test covers, or fix a bug in it, add a test that fails without the change.
+`./gradlew build` also runs the unit tests in `common/src/test`. Run them alone with `./gradlew test`. They cover the code that needs no running game: the orbits and the flight between planets, the rockets in space, the edge rounding of each planet, and the formats that the mod saves and sends. `GameBootstrap` starts the registries of the game for a test. The mixins do not apply in a test, so a test calls the mod's own code. When you change math that a test covers, or fix a bug in it, add a test that fails without the change.
 
 Commit messages are plain sentences that tell what changed and why.
 
