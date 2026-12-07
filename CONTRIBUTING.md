@@ -86,6 +86,8 @@ Give the pack name and version in the pull request. Add screenshots of an edge a
 
 Do a test in game before you open a pull request. Look at an edge, walk over it, and look at the faces across it. Most bugs show at the seams, not in the middle of a face.
 
+`./gradlew build` also runs the unit tests in `src/test`. Run them alone with `./gradlew test`. They cover the code that needs no running game: the orbits and the flight between planets, the rockets in space, the edge rounding of each planet, and the formats that the mod saves and sends. `GameBootstrap` starts the registries of the game for a test. The mixins do not apply in a test, so a test calls the mod's own code. When you change math that a test covers, or fix a bug in it, add a test that fails without the change.
+
 Commit messages are plain sentences that tell what changed and why.
 
 If your change makes a statement in README.md, DESIGN.md or this file wrong, correct the statement in the same commit. For example, update the table of other mods when you add support for a mod.
