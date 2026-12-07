@@ -25,4 +25,9 @@ public interface GravityEntityAccess {
 	int cubism$spaceFace();
 
 	void cubism$setSpaceFace(int face);
+
+	/** The side of the Floor and Roof Nether that a Steadfast lock keeps: 0 the floor, 1 the roof, or -1 without a lock. */
+	int cubism$lockSide();
+
+	void cubism$setLockSide(int side);
 }

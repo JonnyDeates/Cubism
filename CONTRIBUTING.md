@@ -32,7 +32,7 @@ Each package holds one feature. The mixins of a feature are in a subpackage of `
 | `dev.cubism.seam` | Blocks, light, updates and entities across a seam |
 | `dev.cubism.worldgen` | Terrain, biomes, pregeneration and the Customize settings |
 | `dev.cubism.worldgen.structure` | Structures and features that meet an edge |
-| `dev.cubism.gravity` | Steadfast and the gravity of entities |
+| `dev.cubism.gravity` | Steadfast, the gravity of entities and the Floor and Roof Nether |
 | `dev.cubism.core` | The bedrock cube at the center and its heavy cores |
 | `dev.cubism.time` | The local time of each face |
 | `dev.cubism.loot` | Other sources for the loot of structures that can be missing |

@@ -62,6 +62,7 @@ public abstract class EntityMixin implements GravityEntityAccess {
 	/** Whether the entity stood on the ground when its current move started. */
 	@Unique private boolean cubism$wasOnGround;
 	@Unique private int cubism$spaceFace = -1;
+	@Unique private int cubism$lockSide = -1;
 	@Unique private @Nullable Quaternionf cubism$physicsFrame;
 	@Unique private @Nullable Vec3 cubism$lastDown;
 
@@ -98,6 +99,16 @@ public abstract class EntityMixin implements GravityEntityAccess {
 	@Override
 	public void cubism$setSpaceFace(int face) {
 		this.cubism$spaceFace = face;
+	}
+
+	@Override
+	public int cubism$lockSide() {
+		return this.cubism$lockSide;
+	}
+
+	@Override
+	public void cubism$setLockSide(int side) {
+		this.cubism$lockSide = side;
 	}
 
 	/** Items, projectiles and falling blocks receive absolute acceleration exactly once. */

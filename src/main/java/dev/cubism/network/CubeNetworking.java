@@ -1,8 +1,10 @@
 package dev.cubism.network;
 
 import dev.cubism.CubismMod;
+import dev.cubism.gravity.InvertedNether;
 import dev.cubism.seam.ItemAim;
 import dev.cubism.worldgen.CubeSettings;
+import dev.cubism.worldgen.CubeSettings.NetherMode;
 import dev.cubism.worldgen.PlanetMap;
 import dev.cubism.cube.SeamLayout;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -39,6 +41,7 @@ public final class CubeNetworking {
 		ByteBufCodecs.DOUBLE, Vec3::z,
 		Vec3::new
 	);
+	private static final StreamCodec<ByteBuf, NetherMode> NETHER_MODE = ByteBufCodecs.idMapper(i -> NetherMode.values()[i], NetherMode::ordinal);
 
 	/** The eye of the camera for one item use, as an offset from the feet. See {@link ItemAim}. */
 	public record ItemEyePayload(int sequence, Vec3 offset) implements CustomPacketPayload {
@@ -56,17 +59,17 @@ public final class CubeNetworking {
 	}
 
 	/**
-	 * Tells the client the shape of the overworld cube, and whether the Nether is a cube too. Worlds made before the cube
-	 * Nether have a vanilla Nether.
+	 * Tells the client the shape of the overworld cube, and what the Nether is: a cube too, the vanilla Nether, or the
+	 * Floor and Roof Nether. Worlds made before the cube Nether have a vanilla Nether.
 	 */
-	public record SeamPayload(int diameterChunks, int edgeRounding, int deepslateDepth, int coreDepth, boolean cubeNether, boolean stabilizedCamera) implements CustomPacketPayload {
+	public record SeamPayload(int diameterChunks, int edgeRounding, int deepslateDepth, int coreDepth, NetherMode nether, boolean stabilizedCamera) implements CustomPacketPayload {
 		public static final Type<SeamPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CubismMod.MOD_ID, "seam"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, SeamPayload> CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, SeamPayload::diameterChunks,
 			ByteBufCodecs.VAR_INT, SeamPayload::edgeRounding,
 			ByteBufCodecs.VAR_INT, SeamPayload::deepslateDepth,
 			ByteBufCodecs.VAR_INT, SeamPayload::coreDepth,
-			ByteBufCodecs.BOOL, SeamPayload::cubeNether,
+			NETHER_MODE, SeamPayload::nether,
 			ByteBufCodecs.BOOL, SeamPayload::stabilizedCamera,
 			SeamPayload::new
 		);
@@ -157,7 +160,7 @@ public final class CubeNetworking {
 			if (SeamLayout.of(server.overworld()) != null) {
 				CubeSettings settings = CubeSettings.of(server.overworld().getChunkSource().getGenerator());
 				ServerLevel nether = server.getLevel(Level.NETHER);
-				sender.sendPacket(new SeamPayload(settings.diameterChunks(), settings.edgeRounding(), settings.layerDepths()[0], settings.layerDepths()[1], nether != null && SeamLayout.of(nether) != null, settings.stabilizedCamera()));
+				sender.sendPacket(new SeamPayload(settings.diameterChunks(), settings.edgeRounding(), settings.layerDepths()[0], settings.layerDepths()[1], nether == null ? NetherMode.VANILLA : InvertedNether.mode(server.overworld(), nether), settings.stabilizedCamera()));
 				// The map is made in the background and goes out when it is ready.
 				PlanetMap.of(server.overworld()).thenAccept(data -> server.execute(() -> {
 					if (handler.getPlayer().connection == handler) {

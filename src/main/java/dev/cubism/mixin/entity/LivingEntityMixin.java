@@ -8,6 +8,7 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalFloatRef;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import dev.cubism.gravity.GravityMotion;
+import dev.cubism.gravity.InvertedNether;
 import dev.cubism.seam.SeamContact;
 import dev.cubism.seam.SeamInteraction;
 import dev.cubism.cube.SeamLayout;
@@ -169,7 +170,8 @@ public abstract class LivingEntityMixin extends Entity {
 		// A grounded jump pushes away from the supporting collision face, preserving tangential momentum.
 		// Tilting this impulse with gravity launched the body into uphill blocks before its feet cleared them.
 		if (pull == null || this.onGround()) {
-			original.call(self, x, y, z);
+			// Above the middle of the Floor and Roof Nether the ground is the roof overhead, so the jump goes down.
+			original.call(self, x, InvertedNether.inverted(this) ? -y : y, z);
 		} else {
 			Vec3 jumped = GravityMotion.jump(this.getDeltaMovement(), y, pull);
 			original.call(self, jumped.x, jumped.y, jumped.z);

@@ -60,6 +60,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Locale;
@@ -1094,7 +1095,14 @@ public class CustomizeCubismScreen extends Screen {
 			if (CubismMod.isCubeOverworld(type)) {
 				type = registryAccess.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(CubismMod.cubeOverworldType(settings.columnMinY()));
 			}
-			return new WorldDimensions(WorldDimensions.withOverworld(dimensions.dimensions(), type, generator));
+			Map<ResourceKey<LevelStem>, LevelStem> stems = new LinkedHashMap<>(WorldDimensions.withOverworld(dimensions.dimensions(), type, generator));
+			// The cube Nether is found by its noise settings. The vanilla and inverted Nether have the vanilla generator.
+			LevelStem nether = stems.get(LevelStem.NETHER);
+			if (nether != null && nether.generator() instanceof NoiseBasedChunkGenerator netherNoise) {
+				Holder<NoiseGeneratorSettings> netherSettings = registryAccess.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(settings.nether().noiseSettings());
+				stems.put(LevelStem.NETHER, new LevelStem(nether.type(), new NoiseBasedChunkGenerator(netherNoise.getBiomeSource(), netherSettings)));
+			}
+			return new WorldDimensions(stems);
 		});
 	}
 

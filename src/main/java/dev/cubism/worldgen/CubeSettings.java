@@ -1,8 +1,11 @@
 package dev.cubism.worldgen;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.cubism.CubismMod;
 import dev.cubism.cube.CubePlanetMath;
+import dev.cubism.gravity.InvertedNether;
 import dev.cubism.cube.SeamLayout;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -10,6 +13,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
@@ -32,11 +36,12 @@ import java.util.Optional;
  * @param faceBiomes the biomes that each face may pick from. A face without biomes picks as vanilla does
  * @param flat the blocks of a flat cube, or empty for the terrain of the noise
  * @param stabilizedCamera whether the camera of every player levels the horizon over an edge, or follows the full tilt of the rounded edge
+ * @param nether what the Nether of the world is, see {@link NetherMode}
  */
 public record CubeSettings(
 	int diameterChunks, int edgeRounding, Direction spawnFace, Pregen pregen, int temperature, int humidity, int land, boolean extraItemSources,
 	int deepslateDepth, int coreDepth, ClimateMode climate, Map<Direction, List<ResourceKey<Biome>>> faceBiomes,
-	Optional<FlatLayers> flat, boolean stabilizedCamera
+	Optional<FlatLayers> flat, boolean stabilizedCamera, NetherMode nether
 ) {
 	public static final int MIN_CLIMATE_SHIFT = -100;
 	public static final int MAX_CLIMATE_SHIFT = 100;
@@ -44,7 +49,7 @@ public record CubeSettings(
 	/** The cube of worlds made before these settings existed. New worlds take their values from the world preset. */
 	public static final CubeSettings DEFAULT = new CubeSettings(
 		CubePlanetMath.TINY_DIAMETER_CHUNKS, CubePlanetMath.DEFAULT_EDGE_ROUNDING, Direction.UP, Pregen.OFF, 0, 0, 0, false,
-		CubePlanetMath.DEFAULT_DEEPSLATE_DEPTH, CubePlanetMath.DEFAULT_CORE_DEPTH, ClimateMode.EVEN, Map.of(), Optional.empty(), false
+		CubePlanetMath.DEFAULT_DEEPSLATE_DEPTH, CubePlanetMath.DEFAULT_CORE_DEPTH, ClimateMode.EVEN, Map.of(), Optional.empty(), false, NetherMode.CUBE
 	);
 
 	/** A climate shift in hundredths of its range. Presets share it. */
@@ -75,7 +80,10 @@ public record CubeSettings(
 		// A world without the field has the terrain of the noise.
 		FlatLayers.CODEC.optionalFieldOf("flat").forGetter(CubeSettings::flat),
 		// A world without the field keeps the camera it was made with, which follows the full tilt of the rounded edge.
-		Codec.BOOL.optionalFieldOf("stabilized_camera", false).forGetter(CubeSettings::stabilizedCamera)
+		Codec.BOOL.optionalFieldOf("stabilized_camera", false).forGetter(CubeSettings::stabilizedCamera),
+		// A world without the field keeps the Nether of its generator: the cube, or the vanilla Nether of a world made
+		// before the cube Nether.
+		NetherMode.CODEC.optionalFieldOf("nether", NetherMode.CUBE).forGetter(CubeSettings::nether)
 	).apply(i, CubeSettings::new));
 
 	public CubeSettings {
@@ -111,6 +119,39 @@ public record CubeSettings(
 		}
 	}
 
+	public enum NetherMode implements StringRepresentable {
+		/** The vanilla Nether, with the vanilla terrain, gravity and portals. */
+		VANILLA("vanilla"),
+		/** A smaller cube of the same type as the overworld, see {@link SeamLayout#nether}. */
+		CUBE("cube"),
+		/** The vanilla Nether, with a gravity that turns up above the middle of the cave, so the roof is a floor too, see {@link InvertedNether}. */
+		FLOOR_AND_ROOF("floor_and_roof");
+
+		/** The first worlds of this mode saved it as "inverted", which still reads as {@link #FLOOR_AND_ROOF}. */
+		public static final Codec<NetherMode> CODEC = Codec.withAlternative(
+			StringRepresentable.fromEnum(NetherMode::values),
+			Codec.STRING.comapFlatMap(
+				name -> name.equals("inverted") ? DataResult.success(FLOOR_AND_ROOF) : DataResult.error(() -> "Unknown Nether mode: " + name),
+				NetherMode::getSerializedName
+			)
+		);
+		private final String name;
+
+		NetherMode(String name) {
+			this.name = name;
+		}
+
+		/** The noise settings of the Nether generator. The mod finds the cube Nether by its settings. */
+		public ResourceKey<NoiseGeneratorSettings> noiseSettings() {
+			return this == CUBE ? CubismMod.NETHER_SEAM_SETTINGS : NoiseGeneratorSettings.NETHER;
+		}
+
+		@Override
+		public String getSerializedName() {
+			return this.name;
+		}
+	}
+
 	public enum Pregen implements StringRepresentable {
 		OFF("off"),
 		/** The spawn face and {@link CubePregen#SPAWN_FACE_MARGIN} chunks over each of its edges. */
@@ -131,65 +172,72 @@ public record CubeSettings(
 	}
 
 	public CubeSettings withDiameterChunks(int diameterChunks) {
-		return new CubeSettings(diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera);
+		return new CubeSettings(diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera, this.nether);
 	}
 
 	public CubeSettings withEdgeRounding(int edgeRounding) {
-		return new CubeSettings(this.diameterChunks, edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera);
+		return new CubeSettings(this.diameterChunks, edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera, this.nether);
 	}
 
 	public CubeSettings withPregen(Pregen pregen) {
-		return new CubeSettings(this.diameterChunks, this.edgeRounding, this.spawnFace, pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera);
+		return new CubeSettings(this.diameterChunks, this.edgeRounding, this.spawnFace, pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera, this.nether);
 	}
 
 	public CubeSettings withTemperature(int temperature) {
-		return new CubeSettings(this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera);
+		return new CubeSettings(this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera, this.nether);
 	}
 
 	public CubeSettings withHumidity(int humidity) {
-		return new CubeSettings(this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, humidity, this.land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera);
+		return new CubeSettings(this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, humidity, this.land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera, this.nether);
 	}
 
 	public CubeSettings withLand(int land) {
-		return new CubeSettings(this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera);
+		return new CubeSettings(this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, land, this.extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera, this.nether);
 	}
 
 	public CubeSettings withExtraItemSources(boolean extraItemSources) {
-		return new CubeSettings(this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera);
+		return new CubeSettings(this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, extraItemSources, this.deepslateDepth, this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera, this.nether);
 	}
 
 	public CubeSettings withLayerDepths(int deepslateDepth, int coreDepth) {
 		return new CubeSettings(
 			this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, this.extraItemSources, deepslateDepth, coreDepth, this.climate,
-			this.faceBiomes, this.flat, this.stabilizedCamera
+			this.faceBiomes, this.flat, this.stabilizedCamera, this.nether
 		);
 	}
 
 	public CubeSettings withClimate(ClimateMode climate) {
 		return new CubeSettings(
 			this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth,
-			this.coreDepth, climate, this.faceBiomes, this.flat, this.stabilizedCamera
+			this.coreDepth, climate, this.faceBiomes, this.flat, this.stabilizedCamera, this.nether
 		);
 	}
 
 	public CubeSettings withFlat(Optional<FlatLayers> flat) {
 		return new CubeSettings(
 			this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth,
-			this.coreDepth, this.climate, this.faceBiomes, flat, this.stabilizedCamera
+			this.coreDepth, this.climate, this.faceBiomes, flat, this.stabilizedCamera, this.nether
 		);
 	}
 
 	public CubeSettings withFaceBiomes(Map<Direction, List<ResourceKey<Biome>>> faceBiomes) {
 		return new CubeSettings(
 			this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth,
-			this.coreDepth, this.climate, faceBiomes, this.flat, this.stabilizedCamera
+			this.coreDepth, this.climate, faceBiomes, this.flat, this.stabilizedCamera, this.nether
 		);
 	}
 
 	public CubeSettings withStabilizedCamera(boolean stabilizedCamera) {
 		return new CubeSettings(
 			this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth,
-			this.coreDepth, this.climate, this.faceBiomes, this.flat, stabilizedCamera
+			this.coreDepth, this.climate, this.faceBiomes, this.flat, stabilizedCamera, this.nether
+		);
+	}
+
+	public CubeSettings withNether(NetherMode nether) {
+		return new CubeSettings(
+			this.diameterChunks, this.edgeRounding, this.spawnFace, this.pregen, this.temperature, this.humidity, this.land, this.extraItemSources, this.deepslateDepth,
+			this.coreDepth, this.climate, this.faceBiomes, this.flat, this.stabilizedCamera, nether
 		);
 	}
 

@@ -4,6 +4,7 @@ import dev.cubism.client.compat.BarrelRoll;
 import dev.cubism.client.CubeFlight;
 import dev.cubism.client.CameraEye;
 import dev.cubism.client.ClientConfig;
+import dev.cubism.client.InvertedView;
 import dev.cubism.gravity.GravityLock;
 import dev.cubism.client.render.SeamRenderer;
 import dev.cubism.seam.SeamCrossing;
@@ -130,7 +131,8 @@ public abstract class CameraMixin implements CameraEye {
 		if (Math.abs(air.x) < 1.0E-6F && Math.abs(air.y) < 1.0E-6F && Math.abs(air.z) < 1.0E-6F
 			&& Math.abs(now.x) < 1.0E-6F && Math.abs(now.y) < 1.0E-6F && Math.abs(now.z) < 1.0E-6F
 			&& (!(this.entity instanceof LocalPlayer) || SeamLayout.of(this.entity.level()) == null || BarrelRoll.rolling(this.entity))) {
-			return new Quaternionf().rotationAxis(glideRoll, CubeFlight.look(yRot, xRot));
+			// Above the middle of the Floor and Roof Nether the screen turns over about the look.
+			return new Quaternionf().rotationAxis(glideRoll + InvertedView.roll(this.entity, partialTicks), CubeFlight.look(yRot, xRot));
 		}
 		if (this.entity instanceof LocalPlayer player) {
 			// A live mode change can clear gaze history between ticks. Keep the shared look interpolation even
@@ -292,7 +294,9 @@ public abstract class CameraMixin implements CameraEye {
 	@Unique
 	private Vec3 cubism$clearEye(float partialTicks, Vec3 feet) {
 		float eyeHeight = Mth.lerp(partialTicks, this.eyeHeightOld, this.eyeHeight);
-		Vec3 vanillaEye = feet.add(0.0, eyeHeight, 0.0);
+		// The eye of a body upside down under the roof is as far under the top of the body as the eye is over its feet.
+		float overhead = InvertedView.weight(this.entity, partialTicks);
+		Vec3 vanillaEye = feet.add(0.0, overhead == 0.0F ? eyeHeight : Mth.lerp(overhead, eyeHeight, this.entity.getBbHeight() - eyeHeight), 0.0);
 		Quaternionf eyeTurn = CubeFlight.bodyFrame(this.entity, partialTicks);
 		if (Math.abs(eyeTurn.x) > 1.0E-6F || Math.abs(eyeTurn.y) > 1.0E-6F || Math.abs(eyeTurn.z) > 1.0E-6F) {
 			float halfHeight = this.entity.getBbHeight() / 2.0F;

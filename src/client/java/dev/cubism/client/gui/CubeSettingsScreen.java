@@ -19,7 +19,7 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 
-/** Pre-generation, extra item sources and edge rounding of the cube. The size is set on the Customize screen. Done gives the new settings to the Customize screen. */
+/** Pre-generation, extra item sources, the camera, the Nether and edge rounding of the cube. The size is set on the Customize screen. Done gives the new settings to the Customize screen. */
 final class CubeSettingsScreen extends Screen {
 	private static final int WIDTH = 310;
 
@@ -59,6 +59,13 @@ final class CubeSettingsScreen extends Screen {
 			.withInitialValue(this.settings.stabilizedCamera())
 			.withTooltip(value -> Tooltip.create(Component.translatable("cubism.customize.face_camera.tooltip")))
 			.create(0, 0, WIDTH, 20, Component.translatable("cubism.customize.face_camera"), (button, value) -> this.update(this.settings.withStabilizedCamera(value))));
+		content.addChild(CycleButton.builder(
+				(CubeSettings.NetherMode mode) -> Component.translatable("cubism.customize.nether." + mode.getSerializedName())
+			)
+			.withValues(CubeSettings.NetherMode.values())
+			.withInitialValue(this.settings.nether())
+			.withTooltip(mode -> Tooltip.create(Component.translatable("cubism.customize.nether." + mode.getSerializedName() + ".tooltip")))
+			.create(0, 0, WIDTH, 20, Component.translatable("cubism.customize.nether"), (button, mode) -> this.update(this.settings.withNether(mode))));
 		AbstractSliderButton rounding = content.addChild(slider(
 			CubePlanetMath.MIN_EDGE_ROUNDING, CubePlanetMath.MAX_EDGE_ROUNDING, this.settings.edgeRounding(),
 			blocks -> Component.translatable("cubism.customize.edge_rounding", blocks),

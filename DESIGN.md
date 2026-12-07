@@ -2,7 +2,7 @@
 
 ## What the mod is
 
-The overworld is one cube planet in empty space. Each of the six faces is a full Minecraft world. When you walk over an edge, you go onto the next face. The Nether is a smaller cube of the same type. The End is vanilla.
+The overworld is one cube planet in empty space. Each of the six faces is a full Minecraft world. When you walk over an edge, you go onto the next face. The Nether is a smaller cube of the same type, or by the Nether setting of the world the vanilla Nether or the Inverted Nether. The End is vanilla.
 
 ## Core model
 
@@ -51,11 +51,15 @@ automatically tilted view back into range.
 
 ### Nether
 
-- The Nether is a cube with a 128-block cave on each face, between a bedrock floor and a bedrock roof.
-- A portal leads to the same face, at half the distance from the face center.
-- Each face has vanilla Nether terrain and biomes. Caves continue across the edges.
-- On sizes smaller than Dwarf Planet, the Nether keeps the size of the Dwarf Planet Nether.
-- Each world has 1 to 3 fortresses and the same number of bastions, by size. Each fortress has a blaze spawner room. Worlds larger than 2048 blocks across also get the vanilla spread of them. Fortress corridors continue across an edge.
+The **Nether** setting of the world, set on the Customize screen, picks one of three Nethers. **Cube** is the default. A world made before the cube Nether keeps its vanilla Nether.
+
+- **Cube.** The Nether is a cube with a 128-block cave on each face, between a bedrock floor and a bedrock roof.
+  - A portal leads to the same face, at half the distance from the face center.
+  - Each face has vanilla Nether terrain and biomes. Caves continue across the edges.
+  - On sizes smaller than Dwarf Planet, the Nether keeps the size of the Dwarf Planet Nether.
+  - Each world has 1 to 3 fortresses and the same number of bastions, by size. Each fortress has a blaze spawner room. Worlds larger than 2048 blocks across also get the vanilla spread of them. Fortress corridors continue across an edge.
+- **Vanilla.** The vanilla Nether, with vanilla terrain, structures and gravity. A portal scales the storage position by 8, as in vanilla.
+- **Floor and Roof.** The vanilla Nether, with a floor on the bottom and the top: gravity turns over at the middle of the cave, halfway between the floor and the roof of the logical height. Below the middle all is vanilla. Between the middle and the bedrock roof, vanilla is turned upside down. Players, mobs, items, XP orbs, projectiles and falling blocks fall up and stand on the underside of the roof. A body there steps down onto a lower part of the roof, jumps away from it, takes fall damage from a fall up, and has its eye under the top of its body. Sand and gravel fall up, and water and lava flow up and spread along the roof. The screen of a player turns over about the look as the player crosses the middle, and the mouse and the side keys follow the turned screen. Over the roof, gravity is down again. Portals act as in Vanilla.
 
 ### Loot of a finite world
 
@@ -80,6 +84,7 @@ The Steadfast effect keeps you on the face where you stand. Use it to mine near 
 - **No safety release.** If you walk off an edge with Steadfast, you fall past the side of the cube with no end.
 - **Elytra.** The lock has no effect while you glide.
 - **Forced face.** For map makers, the levels 1 to 6 of `/effect` force the down, up, north, south, west or east face.
+- **Nether.** In the cube Nether, Steadfast keeps your face as in the overworld. In the Floor and Roof Nether, it keeps the side you stood on when it began: locked to the floor you do not turn over above the middle, and locked to the roof you stay on it below the middle. The levels 1 and 2 force the floor and the roof.
 - **Heavy Boots.** Make them at a smithing table from iron boots, a heavy upgrade template and a heavy core. While you wear them, you have Steadfast.
 - **Heavy upgrade template.** An armorer of level 2 sells one. 7 diamonds, a template and a heavy core make 2 templates.
 - **Potion of Steadfastness.** Brew it from an awkward potion and a shulker shell.
@@ -90,6 +95,7 @@ The Steadfast effect keeps you on the face where you stand. Use it to mine near 
 - A structure that folds across an edge loses the part in the corner past two edges. Strongholds, monuments and mansions do not cross an edge.
 - The edge rounding stops at the surface. Underground, caves and lakes meet the diagonal in a straight line.
 - The Nether edges have the smallest rounding at every setting. The Nether does not generate before the first player joins.
+- In the Floor and Roof Nether, mobs find no paths on the roof: above the middle they stand, turn, fall and hit what they reach, but they do not walk to a target. Mobs still spawn only on ground below their feet. Elytra flight, minecarts, boats, striders on lava and the death and sleep poses are not turned over.
 - Chunks are not culled across faces. On a small cube at a high view distance, the whole opposite face is sent.
 - Entities and particles use the light of the face the camera is on.
 - Of the shader packs, only Complementary Unbound r5.9.3 follows the shape of the cube.
