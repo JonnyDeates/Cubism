@@ -84,6 +84,7 @@ The Steadfast effect keeps you on the face where you stand. Use it to mine near 
 - **No safety release.** If you walk off an edge with Steadfast, you fall past the side of the cube with no end.
 - **Elytra.** The lock has no effect while you glide.
 - **Forced face.** For map makers, the levels 1 to 6 of `/effect` force the down, up, north, south, west or east face.
+- **Nether.** In the cube Nether, Steadfast keeps your face as in the overworld. In the Floor and Roof Nether, it keeps the side you stood on when it began: locked to the floor you do not turn over above the middle, and locked to the roof you stay on it below the middle. The levels 1 and 2 force the floor and the roof.
 - **Heavy Boots.** Make them at a smithing table from iron boots, a heavy upgrade template and a heavy core. While you wear them, you have Steadfast.
 - **Heavy upgrade template.** An armorer of level 2 sells one. 7 diamonds, a template and a heavy core make 2 templates.
 - **Potion of Steadfastness.** Brew it from an awkward potion and a shulker shell.

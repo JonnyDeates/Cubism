@@ -4,6 +4,7 @@ import dev.cubism.cube.SeamLayout;
 import dev.cubism.worldgen.CubeSettings;
 import dev.cubism.worldgen.CubeSettings.NetherMode;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -70,9 +71,32 @@ public final class InvertedNether {
 		return active(level) && y > middle(level) && y < level.getMinBuildHeight() + level.dimensionType().logicalHeight();
 	}
 
-	/** Whether gravity points up for this entity. The center of its body decides, so a body turns at the same height either way. */
+	/**
+	 * Whether gravity points up for this entity. The center of its body decides, so a body turns at the same height either way.
+	 * Steadfast keeps the side the body had when the lock began, as it keeps a face of the cube: a body locked to the roof
+	 * stays on it below the middle, and one locked to the floor does not turn over above it. The levels 1 and 2 of the
+	 * effect, down and up, force the floor and the roof. Client and server each start the lock where the body is, so they agree.
+	 */
 	public static boolean inverted(Entity entity) {
-		return inverted(entity.level(), entity.getY() + entity.getBbHeight() / 2.0);
+		Level level = entity.level();
+		double y = entity.getY() + entity.getBbHeight() / 2.0;
+		GravityEntityAccess access = (GravityEntityAccess) entity;
+		if (!active(level) || !GravityLock.locked(entity)) {
+			access.cubism$setLockSide(-1);
+			return inverted(level, y);
+		}
+		int side = access.cubism$lockSide();
+		int forced = GravityLock.forcedFace(entity);
+		if (forced >= 0) {
+			Direction face = SeamLayout.FACES[forced];
+			side = face == Direction.UP ? 1 : face == Direction.DOWN ? 0 : side;
+		}
+		if (side < 0) {
+			side = inverted(level, y) ? 1 : 0;
+		}
+		access.cubism$setLockSide(side);
+		// Over the bedrock roof gravity is down again, locked or not, so nothing falls up out of the world.
+		return side == 1 && y < level.getMinBuildHeight() + level.dimensionType().logicalHeight();
 	}
 
 	public static boolean inverted(Level level, BlockPos pos) {
