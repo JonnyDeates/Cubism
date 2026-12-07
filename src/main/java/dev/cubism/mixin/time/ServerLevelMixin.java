@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.cubism.gravity.InvertedNether;
 import dev.cubism.time.CubeTime;
 import dev.cubism.seam.SeamInteraction;
 import dev.cubism.cube.SeamLayout;
@@ -24,6 +25,7 @@ public abstract class ServerLevelMixin {
 	@Inject(method = "<init>", at = @At("TAIL"))
 	private void cubism$registerCube(CallbackInfo ci) {
 		SeamLayout.registerServerLevel((ServerLevel) (Object) this);
+		InvertedNether.registerServerLevel((ServerLevel) (Object) this);
 		CubeTime.install((ServerLevel) (Object) this);
 	}
 

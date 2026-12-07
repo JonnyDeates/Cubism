@@ -17,11 +17,11 @@ public final class GravityMotion {
 
 	private GravityMotion() {}
 
-	/** In the coordinates in which the entity is currently simulating its velocity; null outside a cube level. */
+	/** In the coordinates in which the entity is currently simulating its velocity; null where gravity is vanilla. */
 	public static @Nullable Vec3 pull(Entity entity) {
 		SeamLayout layout = SeamLayout.of(entity.level());
 		if (layout == null) {
-			return null;
+			return InvertedNether.pull(entity, 1.0);
 		}
 		Vec3 pull = storagePull(layout, entity, entity.getBoundingBox().getCenter(), false);
 		return inPhysicsFrame(entity, pull);
@@ -33,8 +33,11 @@ public final class GravityMotion {
 	 */
 	public static @Nullable Vec3 acceleration(Entity entity, double effectiveGravity) {
 		SeamLayout layout = SeamLayout.of(entity.level());
+		if (layout == null) {
+			return InvertedNether.pull(entity, entity.getGravity() == 0.0 ? 0.0 : effectiveGravity);
+		}
 		Vec3 center = entity.getBoundingBox().getCenter();
-		int region = layout == null ? -1 : layout.regionAt(Mth.floor(center.x), Mth.floor(center.z));
+		int region = layout.regionAt(Mth.floor(center.x), Mth.floor(center.z));
 		if (region < 0) {
 			return null;
 		}

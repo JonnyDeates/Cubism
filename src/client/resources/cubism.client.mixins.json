@@ -34,6 +34,8 @@
 		"render.EntityRendererMixin",
 		"render.IndigoAoCalculatorMixin",
 		"render.IndigoRendererMixin",
+		"render.InvertedFluidRendererMixin",
+		"render.InvertedModelMixin",
 		"render.LevelRendererMixin",
 		"render.ItemPickupParticleMixin",
 		"render.ParticleEngineMixin",

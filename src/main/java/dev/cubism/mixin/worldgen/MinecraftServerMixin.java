@@ -1,6 +1,7 @@
 package dev.cubism.mixin.worldgen;
 
 import dev.cubism.debug.LoadTrace;
+import dev.cubism.gravity.InvertedNether;
 import dev.cubism.worldgen.CubePregen;
 import dev.cubism.worldgen.CubeSettings;
 import dev.cubism.worldgen.PlanetMap;
@@ -173,6 +174,7 @@ public abstract class MinecraftServerMixin {
 	private void cubism$stopTracking(CallbackInfo ci) {
 		CubePregen.stopTracking();
 		SeamLayout.clearServerLevels();
+		InvertedNether.clearServer();
 		LoadTrace.end("server stopped");
 	}
 }

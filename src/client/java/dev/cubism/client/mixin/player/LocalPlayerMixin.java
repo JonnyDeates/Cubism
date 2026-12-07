@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.cubism.client.CubeFlight;
+import dev.cubism.client.InvertedView;
 import dev.cubism.gravity.GravityMotion;
 import dev.cubism.seam.ItemAim;
 import dev.cubism.cube.SeamLayout;
@@ -45,18 +46,25 @@ public abstract class LocalPlayerMixin extends LivingEntity implements ItemAim.S
 	// Powered ascent/descent follows its ground-relative control frame, including during a handoff.
 	@WrapOperation(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;add(DDD)Lnet/minecraft/world/phys/Vec3;"))
 	private Vec3 cubism$flyUpInAirFrame(Vec3 velocity, double x, double y, double z, Operation<Vec3> original) {
-		Vec3 change = CubeFlight.upInFrame((LocalPlayer) (Object) this, new Vec3(x, y, z));
+		// On an upside-down screen, the jump key flies up the screen.
+		Vec3 change = CubeFlight.upInFrame((LocalPlayer) (Object) this, new Vec3(x, InvertedView.flipped((LocalPlayer) (Object) this) ? -y : y, z));
 		return original.call(velocity, change.x, change.y, change.z);
 	}
 
 	@Inject(method = "aiStep", at = @At("TAIL"))
 	private void cubism$tickFlight(CallbackInfo ci) {
 		CubeFlight.tick((LocalPlayer) (Object) this);
+		InvertedView.tick((LocalPlayer) (Object) this);
 		dev.cubism.client.debug.DebugTrace.fall((LocalPlayer) (Object) this);
 	}
 
 	@Override
 	public void turn(double xo, double yo) {
+		// On an upside-down screen, the world turns the other way about both axes of the screen.
+		if (InvertedView.flipped((LocalPlayer) (Object) this)) {
+			xo = -xo;
+			yo = -yo;
+		}
 		if (!CubeFlight.turn((LocalPlayer) (Object) this, xo, yo)) {
 			super.turn(xo, yo);
 		}
@@ -65,6 +73,10 @@ public abstract class LocalPlayerMixin extends LivingEntity implements ItemAim.S
 	@Override
 	public void moveRelative(float speed, Vec3 input) {
 		LocalPlayer player = (LocalPlayer) (Object) this;
+		if (InvertedView.flipped(player)) {
+			// The left of the screen is the right of the look.
+			input = new Vec3(-input.x, input.y, input.z);
+		}
 		Quaternionf space = CubeFlight.airborneMoveFrame(player);
 		Vec3 push = space == null ? cubism$inputVector(input, speed, CubeFlight.moveYaw(player))
 			: CubeFlight.fromFrame(space, cubism$inputVector(input, speed, CubeFlight.yawInFrame(player, space)));

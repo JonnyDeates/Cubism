@@ -8,6 +8,7 @@ import dev.cubism.seam.ItemAim;
 import dev.cubism.seam.SeamCrossing;
 import dev.cubism.seam.SeamInteraction;
 import dev.cubism.gravity.GravityEntityAccess;
+import dev.cubism.gravity.InvertedNether;
 import dev.cubism.cube.SeamLayout;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
@@ -60,6 +61,14 @@ public abstract class ServerGamePacketListenerImplMixin {
 		this.cubism$motionLevel = player.serverLevel();
 		this.cubism$stepSpeedSqr = player.getDeltaMovement().lengthSqr();
 		original.call(player);
+	}
+
+	// Vanilla forgets a fall when the player moves up. Under the roof of the Inverted Nether, moving up is the fall.
+	@WrapOperation(method = "handleMovePlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;resetFallDistance()V"))
+	private void cubism$keepFallUp(ServerPlayer player, Operation<Void> original) {
+		if (!InvertedNether.inverted(player)) {
+			original.call(player);
+		}
 	}
 
 	/** Keep accepted motion and server impulses valid through launch, orbit and reentry. */
@@ -204,10 +213,15 @@ public abstract class ServerGamePacketListenerImplMixin {
 	/**
 	 * Near a diagonal, the blocks under a player can belong to the next face, where the storage holds only cleared
 	 * air. Collision reads those blocks from their owner, so this check must count them too. In space, vanilla's
-	 * floating detector is inapplicable: a valid orbit need never descend along storage Y.
+	 * floating detector is inapplicable: a valid orbit need never descend along storage Y. Above the middle of the
+	 * Inverted Nether a fall goes up, which the detector takes for flight.
 	 */
 	@Inject(method = "noBlocksAround", at = @At("RETURN"), cancellable = true)
 	private void cubism$blocksAcrossSeam(Entity entity, CallbackInfoReturnable<Boolean> cir) {
+		if (cir.getReturnValueZ() && InvertedNether.inverted(entity)) {
+			cir.setReturnValue(false);
+			return;
+		}
 		SeamLayout layout = SeamLayout.of(entity.level());
 		if (cir.getReturnValueZ() && layout != null) {
 			if (layout.regionAt(entity.getBlockX(), entity.getBlockZ()) == SeamLayout.SPACE) {

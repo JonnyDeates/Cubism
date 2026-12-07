@@ -7,7 +7,9 @@ import dev.cubism.client.render.SeamRenderer;
 import dev.cubism.cube.CubePlanetMath;
 import dev.cubism.cube.SeamLayout;
 import dev.cubism.debug.LoadTrace;
+import dev.cubism.gravity.InvertedNether;
 import dev.cubism.network.CubeNetworking;
+import dev.cubism.worldgen.CubeSettings;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -58,7 +60,8 @@ public class CubismClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(CubeNetworking.SeamPayload.TYPE, (payload, context) -> {
 			CubePlanetMath.setEdgeRounding(payload.edgeRounding());
 			SeamLayout overworld = new SeamLayout(payload.diameterChunks(), payload.deepslateDepth(), payload.coreDepth());
-			SeamLayout.setClient(overworld, payload.cubeNether() ? SeamLayout.nether(overworld) : null);
+			SeamLayout.setClient(overworld, payload.nether() == CubeSettings.NetherMode.CUBE ? SeamLayout.nether(overworld) : null);
+			InvertedNether.setClient(payload.nether() == CubeSettings.NetherMode.INVERTED);
 			if (SeamClient.stabilizedCamera != payload.stabilizedCamera()) {
 				SeamClient.stabilizedCamera = payload.stabilizedCamera();
 				CubeFlight.cameraModeChanged();
@@ -109,6 +112,7 @@ public class CubismClient implements ClientModInitializer {
 			CubeFlight.reset();
 			SeamClient.layout = null;
 			SeamLayout.setClient(null, null);
+			InvertedNether.setClient(false);
 			SeamClient.stabilizedCamera = false;
 			SeamRenderer.clear();
 		});
@@ -117,6 +121,7 @@ public class CubismClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.INIT.register((handler, client) -> {
 			SeamClient.layout = null;
 			SeamLayout.setClient(null, null);
+			InvertedNether.setClient(false);
 			SeamClient.stabilizedCamera = false;
 			SeamRenderer.clear();
 			dev.cubism.client.render.PlanetView.clear();

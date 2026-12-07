@@ -12,6 +12,7 @@ Check out our [wiki](https://github.com/CoolpickB/Cubism/wiki)!
 
 ## Recent changes
 
+- Added the Nether setting of the world: the cube Nether, the vanilla Nether, or the Inverted Nether, whose gravity turns up above the middle of the cave.
 - Normalized surface gravity to vanilla strength and added size-dependent, center-directed gravity for natural orbits in space.
 - Made creative/spectator flight ground-relative and corrected elytra steering.
 - Smoothed camera transitions at edges and corners, with independent horizontal and vertical mouse controls.
