@@ -6,7 +6,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 
 /**
- * The view of the local player turns upside down above the middle of the Inverted Nether. The roll about the look
+ * The view of the local player turns upside down above the middle of the Floor and Roof Nether. The roll about the look
  * eases over a few ticks, so a turn at the middle is not a jump. The mouse and the side keys follow the screen: they
  * turn over with it once it is more than half turned. Client thread only.
  */

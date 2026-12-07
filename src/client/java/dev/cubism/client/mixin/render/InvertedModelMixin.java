@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
- * Above the middle of the Inverted Nether a body stands upside down under the roof. Vanilla already draws a body
+ * Above the middle of the Floor and Roof Nether a body stands upside down under the roof. Vanilla already draws a body
  * upside down, with its head turned to match, for the names Dinnerbone and Grumm; such a body under the roof stands upright.
  */
 @Mixin(LivingEntityRenderer.class)

@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Above the middle of the Inverted Nether, vanilla turned upside down: the ground of an entity is over it, it steps
+ * Above the middle of the Floor and Roof Nether, vanilla turned upside down: the ground of an entity is over it, it steps
  * down onto a lower roof as vanilla steps up onto a block, it takes fall damage from a fall up, and its eye is at the
  * same distance under the top of its body as the vanilla eye is over the bottom.
  */

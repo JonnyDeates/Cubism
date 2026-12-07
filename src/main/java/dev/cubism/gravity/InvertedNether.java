@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Inverted Nether: the vanilla Nether, whose gravity turns up above the middle of the cave. Below the middle all
+ * The Floor and Roof Nether: the vanilla Nether, whose gravity turns up above the middle of the cave. Below the middle all
  * is vanilla. Between the middle and the bedrock roof all is vanilla turned upside down: entities fall up and stand on
  * the underside of the roof, sand falls up and lava flows up. Over the roof gravity is down again, so the top of the
  * roof stays ground as in vanilla, and nothing falls up out of the world.
@@ -33,16 +33,16 @@ public final class InvertedNether {
 		if (nether.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator && SeamLayout.isSeam(generator)) {
 			return NetherMode.CUBE;
 		}
-		// The Inverted Nether has the vanilla generator. A world whose settings ask for the cube but whose generator is
+		// The Floor and Roof Nether has the vanilla generator. A world whose settings ask for the cube but whose generator is
 		// vanilla was made before the cube Nether, and keeps the vanilla Nether.
 		CubeSettings settings = overworld == null ? CubeSettings.DEFAULT : CubeSettings.of(overworld.getChunkSource().getGenerator());
-		return settings.nether() == NetherMode.INVERTED ? NetherMode.INVERTED : NetherMode.VANILLA;
+		return settings.nether() == NetherMode.FLOOR_AND_ROOF ? NetherMode.FLOOR_AND_ROOF : NetherMode.VANILLA;
 	}
 
 	/** The server makes the overworld before the Nether, so the settings are known when the Nether level is made. */
 	public static void registerServerLevel(ServerLevel level) {
 		if (level.dimension() == Level.NETHER) {
-			server = mode(level.getServer().overworld(), level) == NetherMode.INVERTED;
+			server = mode(level.getServer().overworld(), level) == NetherMode.FLOOR_AND_ROOF;
 		}
 	}
 

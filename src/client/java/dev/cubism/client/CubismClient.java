@@ -61,7 +61,7 @@ public class CubismClient implements ClientModInitializer {
 			CubePlanetMath.setEdgeRounding(payload.edgeRounding());
 			SeamLayout overworld = new SeamLayout(payload.diameterChunks(), payload.deepslateDepth(), payload.coreDepth());
 			SeamLayout.setClient(overworld, payload.nether() == CubeSettings.NetherMode.CUBE ? SeamLayout.nether(overworld) : null);
-			InvertedNether.setClient(payload.nether() == CubeSettings.NetherMode.INVERTED);
+			InvertedNether.setClient(payload.nether() == CubeSettings.NetherMode.FLOOR_AND_ROOF);
 			if (SeamClient.stabilizedCamera != payload.stabilizedCamera()) {
 				SeamClient.stabilizedCamera = payload.stabilizedCamera();
 				CubeFlight.cameraModeChanged();

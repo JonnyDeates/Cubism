@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
-/** Climbing and swimming above the middle of the Inverted Nether go toward the floor, which is up for the body there. */
+/** Climbing and swimming above the middle of the Floor and Roof Nether go toward the floor, which is up for the body there. */
 @Mixin(LivingEntity.class)
 public abstract class InvertedLivingEntityMixin extends Entity {
 	protected InvertedLivingEntityMixin(EntityType<?> type, Level level) {

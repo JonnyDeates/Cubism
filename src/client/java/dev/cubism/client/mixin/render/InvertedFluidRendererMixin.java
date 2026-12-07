@@ -15,7 +15,7 @@ import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
-/** Above the middle of the Inverted Nether, a fluid is drawn against the roof, see {@link InvertedFluids}. */
+/** Above the middle of the Floor and Roof Nether, a fluid is drawn against the roof, see {@link InvertedFluids}. */
 @Mixin(LiquidBlockRenderer.class)
 public abstract class InvertedFluidRendererMixin {
 	/** Fabric API draws a vanilla fluid through its own handler, which calls this method again. That call is already mirrored. */

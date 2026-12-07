@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.FallingBlock;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Above the middle of the Inverted Nether, sand and gravel fall when the block over them is free. */
+/** Above the middle of the Floor and Roof Nether, sand and gravel fall when the block over them is free. */
 @Mixin(FallingBlock.class)
 public abstract class InvertedFallingBlockMixin {
 	@WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/BlockPos;below()Lnet/minecraft/core/BlockPos;"))

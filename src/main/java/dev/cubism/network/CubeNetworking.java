@@ -60,7 +60,7 @@ public final class CubeNetworking {
 
 	/**
 	 * Tells the client the shape of the overworld cube, and what the Nether is: a cube too, the vanilla Nether, or the
-	 * Inverted Nether. Worlds made before the cube Nether have a vanilla Nether.
+	 * Floor and Roof Nether. Worlds made before the cube Nether have a vanilla Nether.
 	 */
 	public record SeamPayload(int diameterChunks, int edgeRounding, int deepslateDepth, int coreDepth, NetherMode nether, boolean stabilizedCamera) implements CustomPacketPayload {
 		public static final Type<SeamPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CubismMod.MOD_ID, "seam"));

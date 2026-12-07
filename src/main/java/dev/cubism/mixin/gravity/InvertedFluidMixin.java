@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Above the middle of the Inverted Nether, water and lava flow as in vanilla turned upside down: a fluid falls up,
+ * Above the middle of the Floor and Roof Nether, water and lava flow as in vanilla turned upside down: a fluid falls up,
  * feeds the block under it as vanilla feeds the block below, and spreads toward the nearest hole in the roof. The
  * height of a cell decides, so a fluid that falls up from under the middle turns over at the middle.
  */

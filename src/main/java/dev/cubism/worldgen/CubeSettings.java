@@ -1,6 +1,7 @@
 package dev.cubism.worldgen;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.cubism.CubismMod;
 import dev.cubism.cube.CubePlanetMath;
@@ -123,10 +124,17 @@ public record CubeSettings(
 		VANILLA("vanilla"),
 		/** A smaller cube of the same type as the overworld, see {@link SeamLayout#nether}. */
 		CUBE("cube"),
-		/** The vanilla Nether, with a gravity that turns up above the middle of the cave, see {@link InvertedNether}. */
-		INVERTED("inverted");
+		/** The vanilla Nether, with a gravity that turns up above the middle of the cave, so the roof is a floor too, see {@link InvertedNether}. */
+		FLOOR_AND_ROOF("floor_and_roof");
 
-		public static final Codec<NetherMode> CODEC = StringRepresentable.fromEnum(NetherMode::values);
+		/** The first worlds of this mode saved it as "inverted", which still reads as {@link #FLOOR_AND_ROOF}. */
+		public static final Codec<NetherMode> CODEC = Codec.withAlternative(
+			StringRepresentable.fromEnum(NetherMode::values),
+			Codec.STRING.comapFlatMap(
+				name -> name.equals("inverted") ? DataResult.success(FLOOR_AND_ROOF) : DataResult.error(() -> "Unknown Nether mode: " + name),
+				NetherMode::getSerializedName
+			)
+		);
 		private final String name;
 
 		NetherMode(String name) {

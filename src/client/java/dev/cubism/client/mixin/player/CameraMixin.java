@@ -131,7 +131,7 @@ public abstract class CameraMixin implements CameraEye {
 		if (Math.abs(air.x) < 1.0E-6F && Math.abs(air.y) < 1.0E-6F && Math.abs(air.z) < 1.0E-6F
 			&& Math.abs(now.x) < 1.0E-6F && Math.abs(now.y) < 1.0E-6F && Math.abs(now.z) < 1.0E-6F
 			&& (!(this.entity instanceof LocalPlayer) || SeamLayout.of(this.entity.level()) == null || BarrelRoll.rolling(this.entity))) {
-			// Above the middle of the Inverted Nether the screen turns over about the look.
+			// Above the middle of the Floor and Roof Nether the screen turns over about the look.
 			return new Quaternionf().rotationAxis(glideRoll + InvertedView.roll(this.entity, partialTicks), CubeFlight.look(yRot, xRot));
 		}
 		if (this.entity instanceof LocalPlayer player) {

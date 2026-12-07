@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Sneaking at the edge of the roof and the room to stand up, above the middle of the Inverted Nether. */
+/** Sneaking at the edge of the roof and the room to stand up, above the middle of the Floor and Roof Nether. */
 @Mixin(Player.class)
 public abstract class InvertedPlayerMixin extends LivingEntity {
 	protected InvertedPlayerMixin(EntityType<? extends LivingEntity> type, Level level) {

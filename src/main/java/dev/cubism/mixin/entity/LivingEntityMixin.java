@@ -170,7 +170,7 @@ public abstract class LivingEntityMixin extends Entity {
 		// A grounded jump pushes away from the supporting collision face, preserving tangential momentum.
 		// Tilting this impulse with gravity launched the body into uphill blocks before its feet cleared them.
 		if (pull == null || this.onGround()) {
-			// Above the middle of the Inverted Nether the ground is the roof overhead, so the jump goes down.
+			// Above the middle of the Floor and Roof Nether the ground is the roof overhead, so the jump goes down.
 			original.call(self, x, InvertedNether.inverted(this) ? -y : y, z);
 		} else {
 			Vec3 jumped = GravityMotion.jump(this.getDeltaMovement(), y, pull);

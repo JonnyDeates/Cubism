@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Above the middle of the Inverted Nether a fluid rests against the roof. Vanilla draws it upside down there: from a
+ * Above the middle of the Floor and Roof Nether a fluid rests against the roof. Vanilla draws it upside down there: from a
  * view of the world mirrored about the block, with every vertex mirrored back within the block. A mirror turns the
  * faces inside out, so each quad goes out in the reverse order.
  */

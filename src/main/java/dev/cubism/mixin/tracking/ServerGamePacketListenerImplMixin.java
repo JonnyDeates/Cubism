@@ -63,7 +63,7 @@ public abstract class ServerGamePacketListenerImplMixin {
 		original.call(player);
 	}
 
-	// Vanilla forgets a fall when the player moves up. Under the roof of the Inverted Nether, moving up is the fall.
+	// Vanilla forgets a fall when the player moves up. Under the roof of the Floor and Roof Nether, moving up is the fall.
 	@WrapOperation(method = "handleMovePlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;resetFallDistance()V"))
 	private void cubism$keepFallUp(ServerPlayer player, Operation<Void> original) {
 		if (!InvertedNether.inverted(player)) {
@@ -214,7 +214,7 @@ public abstract class ServerGamePacketListenerImplMixin {
 	 * Near a diagonal, the blocks under a player can belong to the next face, where the storage holds only cleared
 	 * air. Collision reads those blocks from their owner, so this check must count them too. In space, vanilla's
 	 * floating detector is inapplicable: a valid orbit need never descend along storage Y. Above the middle of the
-	 * Inverted Nether a fall goes up, which the detector takes for flight.
+	 * Floor and Roof Nether a fall goes up, which the detector takes for flight.
 	 */
 	@Inject(method = "noBlocksAround", at = @At("RETURN"), cancellable = true)
 	private void cubism$blocksAcrossSeam(Entity entity, CallbackInfoReturnable<Boolean> cir) {
