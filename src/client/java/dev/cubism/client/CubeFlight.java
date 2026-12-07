@@ -868,7 +868,7 @@ public final class CubeFlight {
 
 	/** Classic applies to cube faces only; orbital/free-space cameras retain their continuous reference. */
 	public static boolean classicView(Entity entity) {
-		if (ClientConfig.stabilizedFaceCamera() || !(entity instanceof LocalPlayer) || BarrelRoll.rolling(entity)) {
+		if (SeamClient.stabilizedCamera || !(entity instanceof LocalPlayer) || BarrelRoll.rolling(entity)) {
 			return false;
 		}
 		SeamLayout layout = SeamLayout.of(entity.level());

@@ -93,9 +93,9 @@ public abstract class CameraMixin implements CameraEye {
 		float now = this.entity.tickCount + partialTicks;
 		this.cubism$view = CubeFlight.viewFrame(this.entity, partialTicks);
 		Quaternionf airTurn = this.cubism$airTurn(partialTicks);
-		if (this.entity != this.cubism$lastEntity || this.cubism$stabilizedFaceCamera != ClientConfig.stabilizedFaceCamera()) {
+		if (this.entity != this.cubism$lastEntity || this.cubism$stabilizedFaceCamera != SeamClient.stabilizedCamera) {
 			this.cubism$lastEntity = this.entity;
-			this.cubism$stabilizedFaceCamera = ClientConfig.stabilizedFaceCamera();
+			this.cubism$stabilizedFaceCamera = SeamClient.stabilizedCamera;
 			this.cubism$correction.identity();
 			this.cubism$lastFace = -1;
 			this.cubism$timeBefore = this.cubism$lastTime = now;

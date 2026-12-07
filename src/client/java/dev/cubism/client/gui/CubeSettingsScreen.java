@@ -53,6 +53,12 @@ final class CubeSettingsScreen extends Screen {
 		content.addChild(CycleButton.onOffBuilder(this.settings.extraItemSources())
 			.withTooltip(value -> Tooltip.create(Component.translatable("cubism.customize.extra_item_sources.tooltip")))
 			.create(0, 0, WIDTH, 20, Component.translatable("cubism.customize.extra_item_sources"), (button, value) -> this.update(this.settings.withExtraItemSources(value))));
+		content.addChild(CycleButton.booleanBuilder(
+				Component.translatable("cubism.customize.face_camera.stabilized"), Component.translatable("cubism.customize.face_camera.classic")
+			)
+			.withInitialValue(this.settings.stabilizedCamera())
+			.withTooltip(value -> Tooltip.create(Component.translatable("cubism.customize.face_camera.tooltip")))
+			.create(0, 0, WIDTH, 20, Component.translatable("cubism.customize.face_camera"), (button, value) -> this.update(this.settings.withStabilizedCamera(value))));
 		AbstractSliderButton rounding = content.addChild(slider(
 			CubePlanetMath.MIN_EDGE_ROUNDING, CubePlanetMath.MAX_EDGE_ROUNDING, this.settings.edgeRounding(),
 			blocks -> Component.translatable("cubism.customize.edge_rounding", blocks),

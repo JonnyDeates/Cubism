@@ -59,6 +59,10 @@ public class CubismClient implements ClientModInitializer {
 			CubePlanetMath.setEdgeRounding(payload.edgeRounding());
 			SeamLayout overworld = new SeamLayout(payload.diameterChunks(), payload.deepslateDepth(), payload.coreDepth());
 			SeamLayout.setClient(overworld, payload.cubeNether() ? SeamLayout.nether(overworld) : null);
+			if (SeamClient.stabilizedCamera != payload.stabilizedCamera()) {
+				SeamClient.stabilizedCamera = payload.stabilizedCamera();
+				CubeFlight.cameraModeChanged();
+			}
 			ClientLevel level = context.client().level;
 			SeamClient.layout = level == null ? null : SeamLayout.of(level);
 		});
@@ -105,6 +109,7 @@ public class CubismClient implements ClientModInitializer {
 			CubeFlight.reset();
 			SeamClient.layout = null;
 			SeamLayout.setClient(null, null);
+			SeamClient.stabilizedCamera = false;
 			SeamRenderer.clear();
 		});
 		// A vanilla world once opened with the cube of the world before it, so DISCONNECT alone is not enough. INIT
@@ -112,6 +117,7 @@ public class CubismClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.INIT.register((handler, client) -> {
 			SeamClient.layout = null;
 			SeamLayout.setClient(null, null);
+			SeamClient.stabilizedCamera = false;
 			SeamRenderer.clear();
 			dev.cubism.client.render.PlanetView.clear();
 		});

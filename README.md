@@ -42,7 +42,6 @@ The client options are in `config/cubism-client.properties`. The game writes thi
 |---|---|---|
 | `debugCommands` | `false` | Adds the `/cubelight` and `/cubevoxy` commands. For debugging. |
 | `edgeCameraTilt` | `true` | Follow the incline near an edge using the selected camera mode. When false, the on-foot target stays level until the last 2 blocks before a seam. Also available in Accessibility options. |
-| `stabilizedFaceCamera` | `false` | **Face-crossing Camera** in **Options → Accessibility**: **Classic** (default) follows the rounded face's full tilt; **Stabilized** smooths transitions and levels the horizon. Switches immediately and is saved per client. |
 | `showStorageLine` | `false` | F3 shows the storage position and the chunks that are missing near you. For debugging. |
 | `traceLoads` | `false` | Each world load writes a timeline to `logs/cubism-load-<time>.log`. For debugging. |
 | `traceLook` | `false` | The look and the face of the player go to `logs/cubism-look.log`. For debugging. |

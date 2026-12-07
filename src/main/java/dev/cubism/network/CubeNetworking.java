@@ -59,7 +59,7 @@ public final class CubeNetworking {
 	 * Tells the client the shape of the overworld cube, and whether the Nether is a cube too. Worlds made before the cube
 	 * Nether have a vanilla Nether.
 	 */
-	public record SeamPayload(int diameterChunks, int edgeRounding, int deepslateDepth, int coreDepth, boolean cubeNether) implements CustomPacketPayload {
+	public record SeamPayload(int diameterChunks, int edgeRounding, int deepslateDepth, int coreDepth, boolean cubeNether, boolean stabilizedCamera) implements CustomPacketPayload {
 		public static final Type<SeamPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CubismMod.MOD_ID, "seam"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, SeamPayload> CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, SeamPayload::diameterChunks,
@@ -67,6 +67,7 @@ public final class CubeNetworking {
 			ByteBufCodecs.VAR_INT, SeamPayload::deepslateDepth,
 			ByteBufCodecs.VAR_INT, SeamPayload::coreDepth,
 			ByteBufCodecs.BOOL, SeamPayload::cubeNether,
+			ByteBufCodecs.BOOL, SeamPayload::stabilizedCamera,
 			SeamPayload::new
 		);
 
@@ -156,7 +157,7 @@ public final class CubeNetworking {
 			if (SeamLayout.of(server.overworld()) != null) {
 				CubeSettings settings = CubeSettings.of(server.overworld().getChunkSource().getGenerator());
 				ServerLevel nether = server.getLevel(Level.NETHER);
-				sender.sendPacket(new SeamPayload(settings.diameterChunks(), settings.edgeRounding(), settings.layerDepths()[0], settings.layerDepths()[1], nether != null && SeamLayout.of(nether) != null));
+				sender.sendPacket(new SeamPayload(settings.diameterChunks(), settings.edgeRounding(), settings.layerDepths()[0], settings.layerDepths()[1], nether != null && SeamLayout.of(nether) != null, settings.stabilizedCamera()));
 				// The map is made in the background and goes out when it is ready.
 				PlanetMap.of(server.overworld()).thenAccept(data -> server.execute(() -> {
 					if (handler.getPlayer().connection == handler) {
