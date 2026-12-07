@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import dev.cubism.client.SeamClient;
 import dev.cubism.worldgen.PlanetMap;
 import dev.cubism.cube.SeamLayout;
 import java.nio.ByteBuffer;
@@ -15,10 +14,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 
@@ -44,67 +46,114 @@ public final class PlanetView {
 	private static final int TEXTURE_OFFSET = 1024;
 	private static @Nullable DynamicTexture texture;
 
-	private static byte @Nullable [] data;
-	private static final @Nullable VertexBuffer[] meshes = new VertexBuffer[SeamLayout.FACES.length];
-	private static boolean built;
-	private static @Nullable SeamLayout builtFor;
+	/** The map of each planet level that the server sent, by dimension. */
+	private static final Map<ResourceKey<Level>, byte[]> DATA = new HashMap<>();
+	/** The mesh of each planet, built when it is first drawn. The planet of the camera and the others in its sky. */
+	private static final Map<ResourceKey<Level>, Mesh> MESHES = new HashMap<>();
+	/** The planet that the texture for shader packs shows: the planet of the camera. */
+	private static @Nullable ResourceKey<Level> textured;
+
+	/** The coarse mesh of one planet, in its own cube frame. Each face has its own buffer, or null when it has none. */
+	static final class Mesh {
+		final SeamLayout layout;
+		private final @Nullable VertexBuffer[] faces;
+
+		private Mesh(SeamLayout layout, @Nullable VertexBuffer[] faces) {
+			this.layout = layout;
+			this.faces = faces;
+		}
+
+		/** The buffer of a face, or null when it has none. */
+		@Nullable VertexBuffer face(int face) {
+			return this.faces[face];
+		}
+
+		private void close() {
+			for (int face = 0; face < this.faces.length; face++) {
+				if (this.faces[face] != null) {
+					this.faces[face].close();
+					this.faces[face] = null;
+				}
+			}
+		}
+	}
 
 	private PlanetView() {}
 
-	public static void load(byte[] bytes) {
-		close();
-		data = bytes;
-		LoggerFactory.getLogger("cubism").info("Planet map received: {} bytes, layout {}", bytes.length, SeamClient.layout != null);
+	public static void load(ResourceKey<Level> dimension, byte[] bytes) {
+		close(dimension);
+		DATA.put(dimension, bytes);
+		LoggerFactory.getLogger("cubism").info("Planet map of {} received: {} bytes, layout {}", dimension.location(), bytes.length, SeamLayout.ofClientLevel(dimension) != null);
 	}
 
-	public static void close() {
-		for (int face = 0; face < meshes.length; face++) {
-			if (meshes[face] != null) {
-				meshes[face].close();
-				meshes[face] = null;
-			}
+	private static void close(ResourceKey<Level> dimension) {
+		Mesh old = MESHES.remove(dimension);
+		if (old != null) {
+			old.close();
 		}
-		built = false;
-		builtFor = null;
+		if (dimension.equals(textured)) {
+			textured = null;
+		}
 	}
 
 	public static void clear() {
-		close();
-		data = null;
+		MESHES.values().forEach(Mesh::close);
+		MESHES.clear();
+		DATA.clear();
+		textured = null;
 	}
 
-	/** True when the mesh is built. False while the server has not sent the map. */
-	static boolean ready() {
-		prepare();
-		return built;
+	/**
+	 * The mesh of the planet of a level, built when the map or the layout is new. Null while the server has not sent the
+	 * map of that planet, or when the client has no layout for it.
+	 */
+	static @Nullable Mesh mesh(ResourceKey<Level> dimension) {
+		SeamLayout layout = SeamLayout.ofClientLevel(dimension);
+		Mesh mesh = MESHES.get(dimension);
+		if (mesh != null && mesh.layout == layout) {
+			return mesh;
+		}
+		close(dimension);
+		byte[] data = DATA.get(dimension);
+		if (data == null || layout == null) {
+			return null;
+		}
+		mesh = build(layout, data, dimension);
+		if (mesh != null) {
+			MESHES.put(dimension, mesh);
+		}
+		return mesh;
 	}
 
-	/** The mesh of a face, or null when it has none. */
-	static @Nullable VertexBuffer mesh(int face) {
-		return meshes[face];
+	/** The mesh of the planet of the camera, or null. */
+	static @Nullable Mesh mesh() {
+		ClientLevel level = Minecraft.getInstance().level;
+		return level == null ? null : mesh(level.dimension());
 	}
 
-	/** Builds the mesh and the texture when the data or the layout is new. */
+	/** Builds the mesh and the texture of the planet of the camera when its map or its layout is new. */
 	static void prepare() {
-		SeamLayout layout = SeamClient.layout;
-		if (data == null || layout == null || (built && builtFor == layout)) {
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level == null) {
 			return;
 		}
-		close();
-		build(layout, data);
-		builtFor = layout;
+		// A mesh made while the planet was only in the sky of another has no texture yet.
+		if (!level.dimension().equals(textured)) {
+			close(level.dimension());
+		}
+		mesh(level.dimension());
 	}
 
 	/** Cells are columns: a flat top at one height, and a wall on each side where the next cell is lower. */
-	private static void build(SeamLayout layout, byte[] bytes) {
+	private static @Nullable Mesh build(SeamLayout layout, byte[] bytes, ResourceKey<Level> dimension) {
 		int cells = PlanetMap.CELLS;
 		int nodes = cells + 1;
 		int faces = SeamLayout.FACES.length;
 		if (bytes.length != faces * nodes * nodes * PlanetMap.BYTES_PER_NODE) {
 			LoggerFactory.getLogger("cubism").warn("Planet map has {} bytes, expected {}", bytes.length, faces * nodes * nodes * PlanetMap.BYTES_PER_NODE);
 			// A map of another version of the mod. Without it, this ran again each frame.
-			data = null;
-			return;
+			DATA.remove(dimension);
+			return null;
 		}
 		ByteBuffer in = ByteBuffer.wrap(bytes);
 		short[][] nodeHeight = new short[faces][nodes * nodes];
@@ -131,7 +180,12 @@ public final class PlanetView {
 				}
 			}
 		}
-		fillTexture(layout, top, nodeCold);
+		// Shader packs read the columns of the planet that the camera is on.
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level != null && level.dimension().equals(dimension)) {
+			fillTexture(layout, top, nodeCold);
+			textured = dimension;
+		}
 		Corners corners = new Corners(layout);
 		// The columns on the two sides of a diagonal share the two nodes of their common edge. Their tops differ, and the
 		// higher one gets a wall down to the lower, found by the position of that edge.
@@ -155,6 +209,7 @@ public final class PlanetView {
 			}
 		}
 		{
+			@Nullable VertexBuffer[] meshes = new VertexBuffer[faces];
 			for (int face = 0; face < faces; face++) {
 				// Each face has its own buffer, so that the faces draw from the farthest to the nearest.
 				BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
@@ -204,7 +259,7 @@ public final class PlanetView {
 					buffer.close();
 				}
 			}
-			built = true;
+			return new Mesh(layout, meshes);
 		}
 	}
 

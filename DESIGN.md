@@ -2,17 +2,17 @@
 
 ## What the mod is
 
-The overworld is one cube planet in empty space. Each of the six faces is a full Minecraft world. When you walk over an edge, you go onto the next face. The Nether is a smaller cube of the same type, or by the Nether setting of the world the vanilla Nether or the Inverted Nether. The End is vanilla.
+The overworld is one cube planet in empty space. Each of the six faces is a full Minecraft world. When you walk over an edge, you go onto the next face. The Nether is a smaller cube of the same type, or by the Nether setting of the world the vanilla Nether or the Floor and Roof Nether. The End is vanilla. A world can have more planets in its solar system, each a cube in its own level.
 
 ## Core model
 
 Every system in the mod obeys these rules:
 
-1. **Geometry.** The cube center is `(0, centerY, 0)`. The surface (sea level) is at Chebyshev distance `R` from the center. The Customize screen gives eleven sizes: Pocket Edition (7 chunks), Dwarf Planet (12), Tiny (24), Small (32), Medium (48), Large (80), Huge (128), Giant (256), Colossal (512), Absurd (4096) and Basically Infinite (62500, about 1,000,000 blocks). On the two smallest sizes, the terrain keeps its vanilla height. Pre-generation is available up to Huge. For a larger cube, Chunky can generate every face while you play. The edges of the surface are rounded by `edge_rounding`, which is experimental.
+1. **Geometry.** The cube center is `(0, centerY, 0)`. The surface (sea level) is at Chebyshev distance `R` from the center. The Customize screen gives eleven sizes: Pocket Edition (7 chunks), Dwarf Planet (12), Tiny (24), Small (32), Medium (48), Large (80), Huge (128), Giant (256), Colossal (512), Absurd (4096) and Basically Infinite (62500, about 1,000,000 blocks). On the two smallest sizes, the terrain keeps its vanilla height. Pre-generation is available up to Huge. For a larger cube, Chunky can generate every face while you play. The edges of the surface are rounded by the `edge_rounding` of each planet, at most its radius, which is experimental.
 2. **Storage.** Each face is stored upright in its own region along +X, as the pyramid wedge `max(|x|, |z|) <= y - centerY`. Thus each face is a vanilla world in which the local up is world up. `SeamLayout` changes storage positions to cube positions and back.
 3. **Seams.** The diagonal between two wedges is a seam. Rendering, light, block updates and entity tracking cross a seam with a 90 degree turn. A block next to a seam reads the turned blocks across it. A block that cannot turn reads as air from the other face.
 4. **Worldgen stays in the wedge.** The mod refuses writes outside the wedge of a face. A feature or a structure that the diagonal cuts is whole or not placed.
-5. **Gravity.** On the surface each entity receives its vanilla gravity, normal to its supporting face, including at edges and corners. Over the 64 blocks above the build-height cube, acceleration blends into a central inverse-square field. `SpaceGravity` calibrates `mu = 0.08 * R * R` in blocks cubed per tick squared, where `R` is the cube half-width. All ordinary freely falling entities receive the same absolute space acceleration, independently of their vanilla gravity constants. The blend uses cube coordinates on both sides of a storage handoff. `CuboidGravity` is preserved behind `CubeGravity.CUBE_FIELD_ENABLED = false`; movement and orientation both bypass its calculations by default.
+5. **Gravity.** On the surface each entity receives its vanilla gravity, normal to its supporting face, including at edges and corners. Over the 64 blocks above the build-height cube, acceleration blends into a central inverse-square field. `SpaceGravity` calibrates `mu = 0.08 * R * R` in blocks cubed per tick squared, where `R` is the cube half-width, so each planet of a solar system pulls with its own field. All ordinary freely falling entities receive the same absolute space acceleration, independently of their vanilla gravity constants. The blend uses cube coordinates on both sides of a storage handoff. `CuboidGravity` is preserved behind `CubeGravity.CUBE_FIELD_ENABLED = false`; movement and orientation both bypass its calculations by default.
 6. **Crossing.** When the center of an entity is 1 block past the diagonal, the entity moves into the region of the next face. Its position, velocity and look turn with the same rigid motion as the seam rendering, so the view does not jump.
 7. **Camera.** Face-normal and central-space targets feed damped references in cube-world coordinates. The eye has its own retained up about the collision center; gaze follows only its forward/backward incline. The screen levels sideways against the supporting cube face, with a separate, slower reference softening diagonal edge and corner transitions. Mouse input is immediate and turns in the leveled frame. A storage handoff transforms position, look and interpolation history together. **Edge Camera Tilt** off additionally follows the terrain over the last 2 blocks before a seam. Eye placement and movement gravity are independent of that preference. This damped camera is **Stabilized** in the **Face-crossing Camera** setting of the world, set on the Customize screen. **Classic**, the default, follows the full tilt of the rounded face instead. The setting holds for every player in the world.
 8. **Server authority.** The server crosses all entities other than players. A player crosses on its own client, and the server follows with the next movement. The server crosses a player only 4 blocks past the diagonal.
@@ -49,9 +49,20 @@ automatically tilted view back into range.
 - **Orbits.** `SpaceGravity` supplies circular speed `sqrt(mu/r)`, escape speed `sqrt(2*mu/r)` in blocks/tick, and circular period `2*pi*r/sqrt(mu/r)` in ticks. Trajectories follow initial position and velocity through vanilla's symplectic kick/drift steps; no orbit is imposed. A lasting orbit must clear the atmosphere and terrain. Slow Falling, Steadfast, no-gravity and powered flight intentionally modify or override ordinary orbital motion.
 - **Orbital networking.** Airborne movement checks account for previously accepted motion, server impulses and multiple client moves per server tick. Storage-crossing reach scales with known speed, including during reentry. The storage-Y floating detector is disabled in space, where a valid orbit can travel upward indefinitely; speed and collision checks still run.
 
+### Solar system
+
+- Customize opens the solar system first. It shows the sun and up to 8 planets in the order of their orbits. The slider sets how many planets the world has. New planets are added at the outer orbits.
+- Select a planet to move it toward the sun or away from it, or to customize it. Each planet has its own size, layers, climate, biomes and seed.
+- The home planet is the overworld. Players start on it, and its portals lead to the Nether. Set as Home makes another planet the home planet.
+- The other planets are the levels `cubism:planet_1` and up. A data pack can also add a planet: a level whose generator has the `cubism:seam` noise settings and a `cubism` settings field. The optional `cubism_planet` field gives its orbit and seed.
+- **Orbits.** The planets circle the sun in the plane of the sun's path, each orbit tilted by up to 7 degrees. Where two neighbor planets pass closest, their exospheres are 3000 blocks apart. A large planet needs a wide orbit, so it pushes the planets outside it far away: put the largest planets on the outer orbits. The planets move slowly along their orbits: the innermost planet goes around in 12 days, the outer ones take longer.
+- **Sky.** Each planet shows the others where they are, lit by the sun. A far planet shows at least as a small disc. Like the moon, they are faint on the day sky and clear at night and in space.
+- **Elytra in space.** Past the exosphere a glide has no lift, steering or drag, and follows its orbit about the planet (see Space). As the air thins, a rocket changes from the vanilla push to a push along your look with no vanilla top speed, up to 80 blocks a second. Fire one while you look back to brake. The pull of the planet stays, so a flight to the next planet takes a few rockets.
+- **Flight.** Fly out of the exosphere toward a planet in the sky. When you are 256 blocks nearer to its exosphere than to the exosphere of your own planet, you move into its space, at the same place with the same speed and look. A planet is above the face that turns toward it at that time of day.
+
 ### Nether
 
-The **Nether** setting of the world, set on the Customize screen, picks one of three Nethers. **Cube** is the default. A world made before the cube Nether keeps its vanilla Nether.
+The **Nether** setting of the world, set on the Cube Settings screen of the home planet, picks one of three Nethers. The setting shows for every planet, but only the home planet holds a Nether. **Cube** is the default. A world made before the cube Nether keeps its vanilla Nether.
 
 - **Cube.** The Nether is a cube with a 128-block cave on each face, between a bedrock floor and a bedrock roof.
   - A portal leads to the same face, at half the distance from the face center.
@@ -101,9 +112,12 @@ The Steadfast effect keeps you on the face where you stand. Use it to mine near 
 - Of the shader packs, only Complementary Unbound r5.9.3 follows the shape of the cube.
 - Maps are blank past the edge of a face.
 - Sometimes a short strip of chunks near an edge does not show. Fly away and come back to load it again.
+- Only the home planet is pre-generated.
+- The terrain and the structures of a planet follow its own seed, but the features, such as trees and ores, follow the seed of the world.
 
 ## Later
 
+- A tilt slider for each orbit on the Solar System screen.
 - The End as a cube dimension, and more content in space.
 - Distant Horizons support.
 - Other mechanics that use the turn between faces, for example tripwire across an edge.

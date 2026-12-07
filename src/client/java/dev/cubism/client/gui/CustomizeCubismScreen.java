@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.cubism.CubismMod;
 import dev.cubism.cube.CubePlanetMath;
 import dev.cubism.cube.SeamLayout;
 import dev.cubism.worldgen.CubeBiomeMap;
@@ -39,14 +38,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
-import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
-import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
@@ -72,6 +69,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 
@@ -147,7 +145,12 @@ public class CustomizeCubismScreen extends Screen {
 		Preset.of("treasure_hunter", Items.CHEST, List.of(), List.of("buried_treasures", "shipwrecks", "ocean_ruins", "trail_ruins", "ruined_portals"))
 	);
 
+	/** The Create World screen, for the options of the whole world. */
 	private final CreateWorldScreen parent;
+	/** The screen that Done and Cancel go back to: the solar system. */
+	private final Screen returnTo;
+	/** Takes the settings and the seed text of the planet when the player clicks Done. */
+	private final BiConsumer<CubeSettings, String> onDone;
 	private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, 33, 64);
 	private final HolderGetter<NormalNoise.NoiseParameters> noises;
 	private final HolderLookup<StructureSet> structureSets;
@@ -229,10 +232,21 @@ public class CustomizeCubismScreen extends Screen {
 		}
 	}
 
-	public CustomizeCubismScreen(CreateWorldScreen parent, WorldCreationContext context) {
-		super(Component.translatable("cubism.customize.title"));
+	/**
+	 * Edits one planet of the solar system. The noise settings, the biome source and the structures are those of the
+	 * overworld, which every planet shares.
+	 *
+	 * @param seedText the seed of the planet as the player typed it. Blank gives a random seed
+	 */
+	public CustomizeCubismScreen(
+		CreateWorldScreen parent, Screen returnTo, WorldCreationContext context, Component title, CubeSettings settings, String seedText,
+		BiConsumer<CubeSettings, String> onDone
+	) {
+		super(title);
 		this.parent = parent;
-		this.settings = CubeSettings.of(context.selectedDimensions().overworld());
+		this.returnTo = returnTo;
+		this.onDone = onDone;
+		this.settings = settings;
 		NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) context.selectedDimensions().overworld();
 		this.noises = context.worldgenLoadContext().lookupOrThrow(Registries.NOISE);
 		this.structureSets = context.worldgenLoadContext().lookupOrThrow(Registries.STRUCTURE_SET);
@@ -243,11 +257,11 @@ public class CustomizeCubismScreen extends Screen {
 		this.heights = LevelHeightAccessor.create(dimension.minY(), dimension.height());
 		this.biomeSource = (MultiNoiseBiomeSource) generator.getBiomeSource();
 		this.structureCandidates = CubeStructureMap.candidates(this.structureSets, this.biomeSource);
-		// An empty seed field gives the world the random seed that the options already hold.
-		String text = parent.getUiState().getSeed();
-		// A seed that fits the box, so that the player can read and type it. The random seed of the options does not.
-		this.seed = text.isBlank() ? ThreadLocalRandom.current().nextInt(SEARCH_SEED_BOUND) : context.options().seed();
-		this.seedText = text.isBlank() ? Long.toString(this.seed) : text;
+		// A blank seed gets a seed that fits the box, so that the player can read and type it. A random long does not.
+		this.seed = seedText.isBlank()
+			? ThreadLocalRandom.current().nextInt(SEARCH_SEED_BOUND)
+			: WorldOptions.parseSeed(seedText).orElseGet(WorldOptions::randomSeed);
+		this.seedText = seedText.isBlank() ? Long.toString(this.seed) : seedText;
 	}
 
 	@Override
@@ -349,7 +363,7 @@ public class CustomizeCubismScreen extends Screen {
 			this.minecraft.setScreen(new PresetScreen(this, PRESETS, this.currentPreset(), this::usePreset))
 		).build());
 		bottomButtons.addChild(Button.builder(CommonComponents.GUI_DONE, button -> {
-			this.applySettings();
+			this.onDone.accept(this.settings, this.seedText.isBlank() ? Long.toString(this.seed) : this.seedText);
 			this.onClose();
 		}).build());
 		bottomButtons.addChild(Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose()).build());
@@ -831,7 +845,7 @@ public class CustomizeCubismScreen extends Screen {
 		return sizes;
 	}
 
-	private static Component sizeName(int diameter) {
+	static Component sizeName(int diameter) {
 		for (int i = 0; i < SIZES.length; i++) {
 			if (SIZES[i] == diameter) {
 				return Component.translatable("cubism.customize.size." + SIZE_NAMES[i]);
@@ -1080,32 +1094,6 @@ public class CustomizeCubismScreen extends Screen {
 		return Component.literal(name.toString());
 	}
 
-	private void applySettings() {
-		this.parent.getUiState().setSeed(this.seedText.isBlank() ? Long.toString(this.seed) : this.seedText);
-		CubeSettings settings = this.settings;
-		this.parent.getUiState().updateDimensions((registryAccess, dimensions) -> {
-			ChunkGenerator old = dimensions.overworld();
-			if (!(old instanceof NoiseBasedChunkGenerator noise)) {
-				return dimensions;
-			}
-			NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(noise.getBiomeSource(), noise.generatorSettings());
-			((CubeSettings.Holder) (Object) generator).cubism$setSettings(settings);
-			Holder<DimensionType> type = dimensions.get(LevelStem.OVERWORLD).orElseThrow().type();
-			// A core deeper than the default column needs the dimension type with a deeper column.
-			if (CubismMod.isCubeOverworld(type)) {
-				type = registryAccess.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(CubismMod.cubeOverworldType(settings.columnMinY()));
-			}
-			Map<ResourceKey<LevelStem>, LevelStem> stems = new LinkedHashMap<>(WorldDimensions.withOverworld(dimensions.dimensions(), type, generator));
-			// The cube Nether is found by its noise settings. The vanilla and inverted Nether have the vanilla generator.
-			LevelStem nether = stems.get(LevelStem.NETHER);
-			if (nether != null && nether.generator() instanceof NoiseBasedChunkGenerator netherNoise) {
-				Holder<NoiseGeneratorSettings> netherSettings = registryAccess.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(settings.nether().noiseSettings());
-				stems.put(LevelStem.NETHER, new LevelStem(nether.type(), new NoiseBasedChunkGenerator(netherNoise.getBiomeSource(), netherSettings)));
-			}
-			return new WorldDimensions(stems);
-		});
-	}
-
 	@Override
 	public void removed() {
 		// Stops a search or sampling that runs. The screen samples again when it comes back.
@@ -1115,7 +1103,7 @@ public class CustomizeCubismScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		this.minecraft.setScreen(this.parent);
+		this.minecraft.setScreen(this.returnTo);
 	}
 
 	/** The counts of one search, which its threads update. Rates are the share of the tried seeds that had the item. */

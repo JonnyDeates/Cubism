@@ -1,6 +1,6 @@
 package dev.cubism.client.mixin.gui;
 
-import dev.cubism.client.gui.CustomizeCubismScreen;
+import dev.cubism.client.gui.SolarSystemScreen;
 import dev.cubism.CubismMod;
 import net.minecraft.client.gui.screens.worldselection.PresetEditor;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
@@ -26,7 +26,7 @@ public abstract class PresetEditorMixin {
 			Optional<LevelStem> overworld = ctx.selectedDimensions().get(LevelStem.OVERWORLD);
 			if (overworld.isPresent() && overworld.get().generator() instanceof NoiseBasedChunkGenerator generator
 				&& generator.generatorSettings().is(CubismMod.SEAM_SETTINGS)) {
-				cir.setReturnValue(CustomizeCubismScreen::new);
+				cir.setReturnValue(SolarSystemScreen::new);
 			}
 		}
 	}

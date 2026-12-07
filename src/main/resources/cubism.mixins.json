@@ -89,6 +89,8 @@
 		"time.ServerChunkCacheMixin",
 		"time.ServerLevelMixin",
 		"time.ServerPlayerMixin",
+		"system.ChunkMapSeedMixin",
+		"system.SpaceRocketMixin",
 		"tracking.ChunkMapAccessor",
 		"tracking.ChunkMapMixin",
 		"tracking.ChunkMapTrackedEntityMixin",

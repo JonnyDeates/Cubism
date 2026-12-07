@@ -7,6 +7,7 @@ import dev.cubism.CubismMod;
 import dev.cubism.cube.CubePlanetMath;
 import dev.cubism.gravity.InvertedNether;
 import dev.cubism.cube.SeamLayout;
+import dev.cubism.system.PlanetPlace;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -285,6 +286,11 @@ public record CubeSettings(
 		@Nullable CubeSettings cubism$settings();
 
 		void cubism$setSettings(@Nullable CubeSettings settings);
+
+		/** Where the planet of this generator is in the solar system, or null for the home planet of an older world. */
+		@Nullable PlanetPlace cubism$planet();
+
+		void cubism$setPlanet(@Nullable PlanetPlace planet);
 
 		/** The cube of this generator, set when its level makes the random state. Null before that and for other generators. */
 		@Nullable SeamLayout cubism$layout();
