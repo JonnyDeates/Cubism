@@ -132,8 +132,9 @@ public final class SeamRenderer {
 		LongOpenHashSet targets = new LongOpenHashSet();
 		for (int x = pos.getMinBlockX(); x <= pos.getMaxBlockX(); x++) {
 			for (int z = pos.getMinBlockZ(); z <= pos.getMaxBlockZ(); z++) {
-				// The first block under the wedge boundary of the column, which belongs to the neighbor face.
-				int y = layout.centerY + Math.max(Math.abs(x - offset), Math.abs(z)) - 1;
+				// The first block outside the wedge boundary of the column, which belongs to the neighbor face: under it on a
+				// planet, over it on a wall of the hollow cube.
+				int y = layout.wedgeBoundaryY(Math.max(Math.abs(x - offset), Math.abs(z))) + layout.outwardStep();
 				if (y >= level.getMinBuildHeight() && y < level.getMaxBuildHeight() && layout.ownerStorage(x, y, z, owner)) {
 					targets.add(SectionPos.asLong(SectionPos.blockToSectionCoord(owner[0]), SectionPos.blockToSectionCoord(owner[1]), SectionPos.blockToSectionCoord(owner[2])));
 				}

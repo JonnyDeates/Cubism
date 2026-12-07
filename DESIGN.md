@@ -2,7 +2,7 @@
 
 ## What the mod is
 
-The overworld is one cube planet in empty space. Each of the six faces is a full Minecraft world. When you walk over an edge, you go onto the next face. The Nether is a smaller cube of the same type, or by the Nether setting of the world the vanilla Nether or the Floor and Roof Nether. The End is vanilla. A world can have more planets in its solar system, each a cube in its own level.
+The overworld is one cube planet in empty space. Each of the six faces is a full Minecraft world. When you walk over an edge, you go onto the next face. The Nether is a smaller cube of the same type, or by the Nether setting of the world the vanilla Nether, the Floor and Roof Nether or the inside of a hollow cube. The End is vanilla. A world can have more planets in its solar system, each a cube in its own level.
 
 ## Core model
 
@@ -62,7 +62,7 @@ automatically tilted view back into range.
 
 ### Nether
 
-The **Nether** setting of the world, set on the Cube Settings screen of the home planet, picks one of three Nethers. The setting shows for every planet, but only the home planet holds a Nether. **Cube** is the default. A world made before the cube Nether keeps its vanilla Nether.
+The **Nether** setting of the world, set on the Cube Settings screen of the home planet, picks one of four Nethers. The setting shows for every planet, but only the home planet holds a Nether. **Cube** is the default. A world made before the cube Nether keeps its vanilla Nether.
 
 - **Cube.** The Nether is a cube with a 128-block cave on each face, between a bedrock floor and a bedrock roof.
   - A portal leads to the same face, at half the distance from the face center.
@@ -71,6 +71,14 @@ The **Nether** setting of the world, set on the Cube Settings screen of the home
   - Each world has 1 to 3 fortresses and the same number of bastions, by size. Each fortress has a blaze spawner room. Worlds larger than 2048 blocks across also get the vanilla spread of them. Fortress corridors continue across an edge.
 - **Vanilla.** The vanilla Nether, with vanilla terrain, structures and gravity. A portal scales the storage position by 8, as in vanilla.
 - **Floor and Roof.** The vanilla Nether, with a floor on the bottom and the top: gravity turns over at the middle of the cave, halfway between the floor and the roof of the logical height. Below the middle all is vanilla. Between the middle and the bedrock roof, vanilla is turned upside down. Players, mobs, items, XP orbs, projectiles and falling blocks fall up and stand on the underside of the roof. A body there steps down onto a lower part of the roof, jumps away from it, takes fall damage from a fall up, and has its eye under the top of its body. Sand and gravel fall up, and water and lava flow up and spread along the roof. The screen of a player turns over about the look as the player crosses the middle, and the mouse and the side keys follow the turned screen. Over the roof, gravity is down again. Portals act as in Vanilla.
+- **Hollow Cube.** The Nether is the inside of a hollow cube. Each of its six inner walls is a floor, and the faces are the same pyramid wedges from the center as on the cube, each stored upright with its up toward the center.
+  - The walls are as far from the center as the face of the Cube Nether at its lava sea: half the radius of the overworld, and at least 96 blocks.
+  - Each wall has the lower part of the vanilla Nether cave: a bedrock shell 32 blocks behind the wall, netherrack ground, its own lava sea up to the wall, and terrain up to about 60 blocks over it. Biomes and caves continue across the edges, and the middle is open air.
+  - Gravity pulls toward the wall that you are over, away from the center. Near the center, where the walls are equally far, it turns as you pass from one wedge to the next.
+  - Walk into the next wall where it meets yours, and you go up onto it: the view turns up with you. A jump or a fall past the diagonal takes you onto the other wall too.
+  - Steadfast keeps you on the wall where you stand, also at a diagonal and near the center. The levels 1 to 6 of `/effect` force the down, up, north, south, west or east wall.
+  - A portal leads to the same face, at half the distance from the face center.
+  - Fortresses and bastions are placed as in the Cube Nether. They do not cross an edge: a fortress keeps the pieces that lie whole on its wall.
 
 ### Loot of a finite world
 
@@ -107,6 +115,7 @@ The Steadfast effect keeps you on the face where you stand. Use it to mine near 
 - The edge rounding stops at the surface. Underground, caves and lakes meet the diagonal in a straight line.
 - The Nether edges have the smallest rounding at every setting. The Nether does not generate before the first player joins.
 - In the Floor and Roof Nether, mobs find no paths on the roof: above the middle they stand, turn, fall and hit what they reach, but they do not walk to a target. Mobs still spawn only on ground below their feet. Elytra flight, minecarts, boats, striders on lava and the death and sleep poses are not turned over.
+- In the Hollow Cube Nether, the storage of the Nether ends 224 blocks over a wall, so on a cube larger than Medium no block can be placed in the middle of the hollow, though you can pass through it. You go up onto the next wall only where its ground meets yours near the wall level: where the terrain of one wall rises as a cliff near the edge, climb to the diagonal first. Mobs walk onto the next wall when they run into it, but find no paths across an edge. The thick fog of the Nether is off, so that the other walls can be seen. With Sodium, the light of the faces is not blended at the seams.
 - Chunks are not culled across faces. On a small cube at a high view distance, the whole opposite face is sent.
 - Entities and particles use the light of the face the camera is on.
 - Of the shader packs, only Complementary Unbound r5.9.3 follows the shape of the cube.

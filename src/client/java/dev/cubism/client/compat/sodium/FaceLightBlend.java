@@ -30,7 +30,8 @@ public final class FaceLightBlend {
 		}
 		SeamLayout layout = SeamClient.layout;
 		int face = SeamFaces.currentFace();
-		boolean on = !(SeamClient.IRIS && CubeShaderPatch.packInUse()) && layout != null && FaceLightmaps.ready()
+		// The blend reads the wedge of a planet face, and the walls of the hollow cube share one time of day.
+		boolean on = !(SeamClient.IRIS && CubeShaderPatch.packInUse()) && layout != null && !layout.hollow && FaceLightmaps.ready()
 			&& face >= 0 && face < SeamLayout.FACES.length;
 		int own = lightmap(TextureUtil.getLightTextureId());
 		int[] others = on ? FaceLightmaps.neighbors(face, own) : new int[] {own, own, own, own};

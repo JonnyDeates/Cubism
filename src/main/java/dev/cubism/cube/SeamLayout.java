@@ -96,6 +96,12 @@ public final class SeamLayout {
 	public final int openHeight;
 	/** True for the Nether, whose 3D terrain noise is read in the frame of each face, see {@link SeamDensity}. */
 	public final boolean nether;
+	/**
+	 * True for the Hollow Cube Nether, whose faces are the inner walls of a hollow cube, see {@link #hollowNether}. Each
+	 * face is stored upright with its up toward the center, so its wedge is the pyramid {@code max(|vx|, |vz|) <= centerY - vy},
+	 * which widens downward, and gravity pulls away from the center.
+	 */
+	public final boolean hollow;
 	public final SeamFold fold;
 	public final CubeGravity gravity;
 	public final int innerBedrockRadius;
@@ -124,16 +130,23 @@ public final class SeamLayout {
 	 *
 	 * @param deepslateDepth the depth of the deepslate that fits the cube, see {@link CubeSettings#layerDepths}
 	 * @param coreDepth the depth of the bedrock core that fits the cube, see {@link CubeSettings#layerDepths}
+	 * @param hollow with {@code nether}, the Hollow Cube Nether of the planet, see {@link #hollowNether(SeamLayout)}
 	 */
-	public record Spec(int diameterChunks, int edgeRounding, int deepslateDepth, int coreDepth, boolean nether) {
+	public record Spec(int diameterChunks, int edgeRounding, int deepslateDepth, int coreDepth, boolean nether, boolean hollow) {
 		public static final StreamCodec<ByteBuf, Spec> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, Spec::diameterChunks,
 			ByteBufCodecs.VAR_INT, Spec::edgeRounding,
 			ByteBufCodecs.VAR_INT, Spec::deepslateDepth,
 			ByteBufCodecs.VAR_INT, Spec::coreDepth,
 			ByteBufCodecs.BOOL, Spec::nether,
+			ByteBufCodecs.BOOL, Spec::hollow,
 			Spec::new
 		);
+
+		/** A spec of a planet or a cube Nether. */
+		public Spec(int diameterChunks, int edgeRounding, int deepslateDepth, int coreDepth, boolean nether) {
+			this(diameterChunks, edgeRounding, deepslateDepth, coreDepth, nether, false);
+		}
 
 		public static Spec of(CubeSettings settings) {
 			int[] depths = settings.layerDepths();
@@ -143,6 +156,11 @@ public final class SeamLayout {
 		public Spec withNether(boolean nether) {
 			return new Spec(this.diameterChunks, this.edgeRounding, this.deepslateDepth, this.coreDepth, nether);
 		}
+
+		/** The spec of the Hollow Cube Nether of this planet, see {@link #hollowNether}. */
+		public Spec withHollowNether() {
+			return new Spec(this.diameterChunks, this.edgeRounding, this.deepslateDepth, this.coreDepth, true, true);
+		}
 	}
 
 	/** The cube of a spec. The land and flat settings are not in a spec: only the generator reads them. */
@@ -151,9 +169,9 @@ public final class SeamLayout {
 			spec.withNether(false), CubePlanetMath.getRadiusBlocks(spec.diameterChunks()), CubePlanetMath.TOP_SURFACE_Y,
 			CubePlanetMath.BUILD_TOP_Y - CubePlanetMath.TOP_SURFACE_Y,
 			CubePlanetMath.getInnerBedrockRadius(spec.diameterChunks(), spec.coreDepth()),
-			spec.deepslateDepth(), false
+			spec.deepslateDepth(), false, false
 		);
-		return spec.nether() ? nether(planet) : planet;
+		return !spec.nether() ? planet : spec.hollow() ? hollowNether(planet) : nether(planet);
 	}
 
 	public static SeamLayout of(CubeSettings settings) {
@@ -164,22 +182,23 @@ public final class SeamLayout {
 		return layout;
 	}
 
-	private SeamLayout(Spec spec, int radius, int surfaceY, int openHeight, int innerBedrockRadius, int deepslateDepth, boolean nether) {
+	private SeamLayout(Spec spec, int radius, int surfaceY, int openHeight, int innerBedrockRadius, int deepslateDepth, boolean nether, boolean hollow) {
 		this.spec = spec;
 		// At most the radius as in CubeSettings#edgeRounding, also for a spec that did not come from settings.
 		this.edgeRounding = Math.min(Math.clamp(spec.edgeRounding(), CubePlanetMath.MIN_EDGE_ROUNDING, CubePlanetMath.MAX_EDGE_ROUNDING), radius);
 		this.nether = nether;
+		this.hollow = hollow;
 		this.radius = radius;
 		this.overworldRadius = radius;
 		this.surfaceY = surfaceY;
-		this.centerY = surfaceY - radius;
+		this.centerY = hollow ? surfaceY + radius : surfaceY - radius;
 		this.openHeight = openHeight;
 		this.innerBedrockRadius = innerBedrockRadius;
 		this.coreDepth = radius - innerBedrockRadius;
 		this.deepslateDepth = Math.clamp(deepslateDepth, 1, this.coreDepth - 1);
 		this.spacing = (Math.floorDiv(this.radius + openHeight, 16) + 1) * 32;
 		for (int i = 0; i < FACES.length; i++) {
-			this.rotations[i] = rotation(FACES[i]);
+			this.rotations[i] = hollow ? turnedOver(rotation(FACES[i])) : rotation(FACES[i]);
 		}
 		this.rotations[SPACE] = rotation(Direction.UP);
 		for (int from = 0; from < this.motions.length; from++) {
@@ -199,10 +218,56 @@ public final class SeamLayout {
 	public static SeamLayout nether(SeamLayout overworld) {
 		int radius = Math.max(MIN_NETHER_RADIUS, overworld.radius / NETHER_SCALE - NETHER_LAVA_LEVEL);
 		SeamLayout nether = new SeamLayout(
-			overworld.spec.withNether(true), radius, 0, NETHER_CAVE_HEIGHT, Math.max(1, radius - NETHER_DEPTH_SPAN), NETHER_DEPTH_SPAN / 2, true
+			overworld.spec.withNether(true), radius, 0, NETHER_CAVE_HEIGHT, Math.max(1, radius - NETHER_DEPTH_SPAN), NETHER_DEPTH_SPAN / 2, true, false
 		);
 		nether.overworldRadius = overworld.radius;
 		return nether;
+	}
+
+	/**
+	 * The least distance from the center to a wall of the Hollow Cube Nether. The terrain of a wall rises up to about 64
+	 * blocks over it, so a smaller hollow would be filled with the terrain of all six walls.
+	 */
+	private static final int MIN_HOLLOW_RADIUS = 96;
+
+	/**
+	 * The Hollow Cube Nether: the inside of a cube whose six walls are floors. Each wall carries the lower part of the
+	 * vanilla Nether cave, from the bedrock at storage Y 0 to a little over the lava sea, and air fills the middle up to
+	 * the center. The wall, at the level of the lava sea, is {@code radius} blocks from the center: the face of the cube
+	 * Nether at its lava sea, half as wide as the overworld face, so that portals keep the rule of the half distance.
+	 * The region of a face holds the ground under the wall down to storage Y 0, where the wedge is widest.
+	 */
+	public static SeamLayout hollowNether(SeamLayout overworld) {
+		int radius = Math.max(MIN_HOLLOW_RADIUS, overworld.radius / NETHER_SCALE);
+		SeamLayout nether = new SeamLayout(overworld.spec.withHollowNether(), radius, NETHER_LAVA_LEVEL, NETHER_LAVA_LEVEL, 1, NETHER_DEPTH_SPAN / 2, true, true);
+		nether.overworldRadius = overworld.radius;
+		return nether;
+	}
+
+	/**
+	 * The rotation of a face of the hollow cube: the face of the outer cube turned half a turn about its storage X axis, so
+	 * its storage up points toward the center. A half turn and not a mirror, so that terrain keeps its handedness.
+	 */
+	private static int[] turnedOver(int[] m) {
+		return new int[] {m[0], -m[1], -m[2], m[3], -m[4], -m[5], m[6], -m[7], -m[8]};
+	}
+
+	/**
+	 * The height of a storage Y above the center, along the up of a face region. Its wedge holds the columns whose
+	 * distance from the face axis is at most this height. In the hollow cube the up of a face points toward the center.
+	 */
+	public int wedgeHeight(int storageY) {
+		return this.hollow ? this.centerY - storageY : storageY - this.centerY;
+	}
+
+	/** The storage Y at which the wedge boundary of a face is {@code across} blocks from the face axis. */
+	public int wedgeBoundaryY(int across) {
+		return this.hollow ? this.centerY - across : this.centerY + across;
+	}
+
+	/** One storage block toward the outside of a wedge from its boundary: down on a face of a planet, up on a hollow wall. */
+	public int outwardStep() {
+		return this.hollow ? 1 : -1;
 	}
 
 	/**
@@ -237,9 +302,10 @@ public final class SeamLayout {
 		int face = from.faceIndexAt(Mth.floor(x));
 		double scale = this.nether ? 1.0 / NETHER_SCALE : NETHER_SCALE;
 		// The face width at the lava sea, which is also where most portals in the Nether stand.
-		double limit = (this.nether ? this.radius + NETHER_LAVA_LEVEL : this.radius) - PORTAL_EDGE_MARGIN;
+		double limit = (this.nether && !this.hollow ? this.radius + NETHER_LAVA_LEVEL : this.radius) - PORTAL_EDGE_MARGIN;
 		double u = Math.clamp((x - from.offsetX(face) - 0.5) * scale, -limit, limit);
-		double v = Math.clamp((z - 0.5) * scale, -limit, limit);
+		// A wall of the hollow cube is its face turned half a turn about storage X, so storage Z runs the other way.
+		double v = Math.clamp((z - 0.5) * scale * (from.hollow != this.hollow ? -1.0 : 1.0), -limit, limit);
 		return BlockPos.containing(this.offsetX(face) + 0.5 + u, y, 0.5 + v);
 	}
 
@@ -284,7 +350,12 @@ public final class SeamLayout {
 	}
 
 	public static boolean isNether(NoiseBasedChunkGenerator generator) {
-		return generator.generatorSettings().is(CubismMod.NETHER_SEAM_SETTINGS);
+		return generator.generatorSettings().is(CubismMod.NETHER_SEAM_SETTINGS) || isHollow(generator);
+	}
+
+	/** True for the generator of the Hollow Cube Nether, see {@link #hollowNether}. */
+	public static boolean isHollow(NoiseBasedChunkGenerator generator) {
+		return generator.generatorSettings().is(CubismMod.HOLLOW_NETHER_SETTINGS);
 	}
 
 	/** The layout of a level whose generator stores the cube in seam regions, or null for any other level. */
@@ -388,7 +459,7 @@ public final class SeamLayout {
 
 	/** The fold that carries a storage column past an edge of its face, or null for a column on the face or past a corner. */
 	public SeamFold.@Nullable Fold foldOfColumn(int storageX, int storageZ) {
-		if (!this.inRegion(storageX, storageZ)) {
+		if (!this.inRegion(storageX, storageZ) || this.hollow) {
 			return null;
 		}
 		int face = this.faceIndexAt(storageX);
@@ -611,7 +682,8 @@ public final class SeamLayout {
 	 * diagonal: negative inside the wedge. The center of the cube is the center of a block, as in the wedge test.
 	 */
 	public double pastWedge(int face, double x, double y, double z) {
-		return Math.max(Math.abs(x - this.offsetX(face) - 0.5), Math.abs(z - 0.5)) - (y - this.centerY - 0.5);
+		double height = y - this.centerY - 0.5;
+		return Math.max(Math.abs(x - this.offsetX(face) - 0.5), Math.abs(z - 0.5)) - (this.hollow ? -height : height);
 	}
 
 	private int[] computeMotion(int fromFace, int toFace) {
@@ -697,6 +769,10 @@ public final class SeamLayout {
 	 * cone of normals, and the direction of the camera inside it.
 	 */
 	public boolean faceCanBeSeen(int face, Vec3 c) {
+		// From inside a hollow cube, nothing hides a wall.
+		if (this.hollow) {
+			return true;
+		}
 		double reach = Math.max(Math.abs(c.x), Math.max(Math.abs(c.y), Math.abs(c.z)));
 		if (reach <= this.radius) {
 			return true;
@@ -1026,9 +1102,12 @@ public final class SeamLayout {
 					int midZ = chunkZ * 16 + 8;
 					long dx = Math.max(0, Math.abs(viewer[0] - midX) - 8);
 					long dz = Math.max(0, Math.abs(viewer[2] - midZ) - 8);
-					// The wedge floor under the chunk, lowered by the half width of the chunk.
-					int floor = this.centerY + Math.max(Math.abs(midX - offset), Math.abs(midZ)) - 8;
-					long dy = viewer[1] - Math.clamp(viewer[1], floor, top);
+					// The wedge floor under the chunk, lowered by the half width of the chunk. A wedge of the hollow cube widens
+					// downward, so there it is the wedge roof over the chunk, raised by the half width, over the ground of the region.
+					int across = Math.max(Math.abs(midX - offset), Math.abs(midZ));
+					int low = this.hollow ? this.surfaceY - this.openHeight : this.centerY + across - 8;
+					int high = this.hollow ? this.centerY - across + 8 : top;
+					long dy = viewer[1] - Math.clamp(viewer[1], low, Math.max(low, high));
 					if (dx * dx + dy * dy + dz * dz <= (long) reach * reach) {
 						out.add(ChunkPos.asLong(chunkX, chunkZ));
 					}

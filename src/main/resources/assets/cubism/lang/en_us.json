@@ -142,6 +142,8 @@
   "cubism.customize.nether.cube.tooltip": "A smaller cube with the vanilla Nether cave on each face. A portal leads to the same face, at half the distance from the face center.",
   "cubism.customize.nether.floor_and_roof": "Floor and Roof",
   "cubism.customize.nether.floor_and_roof.tooltip": "The vanilla Nether, with a floor on the bottom and the top: gravity turns over halfway between the floor and the roof. Above the middle, players, mobs, items, sand and lava fall up, and you walk upside down on the underside of the roof.",
+  "cubism.customize.nether.hollow_cube": "Hollow Cube",
+  "cubism.customize.nether.hollow_cube.tooltip": "The inside of a hollow cube: each of its six walls is a floor with the vanilla Nether ground, and gravity holds you to the wall you are over. Walk into a wall to go up onto it. A portal leads to the same face, at half the distance from the face center.",
   "item.cubism.heavy_boots": "Heavy Boots",
   "item.cubism.heavy_upgrade_smithing_template": "Heavy Upgrade",
   "item.cubism.smithing_template.heavy_upgrade.applies_to": "Iron Boots",

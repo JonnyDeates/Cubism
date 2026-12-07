@@ -70,7 +70,7 @@ public final class CubeDensityFunctions {
 		NoiseRouter router, int centerY, int radiusBlocks, int surfaceY, int innerBedrockRadius, int deepslateDepth, int rounding, int land,
 		PositionalRandomFactory random
 	) {
-		return router.mapAll(cubeRule(centerY, radiusBlocks, radiusBlocks, surfaceY, innerBedrockRadius, deepslateDepth, rounding, land, false, random));
+		return router.mapAll(cubeRule(centerY, radiusBlocks, radiusBlocks, surfaceY, innerBedrockRadius, deepslateDepth, rounding, land, false, false, random));
 	}
 
 	/**
@@ -81,7 +81,7 @@ public final class CubeDensityFunctions {
 	 */
 	public static DensityFunction.Visitor cubeRule(
 		int centerY, int radiusBlocks, int surfaceNoiseRadius, int surfaceY, int innerBedrockRadius, int deepslateDepth, int rounding,
-		int land, boolean squareFloor, PositionalRandomFactory random
+		int land, boolean squareFloor, boolean hollow, PositionalRandomFactory random
 	) {
 		NormalNoise patches = NormalNoise.create(random.fromHashOf(CORE_PATCHES), new NormalNoise.NoiseParameters(PATCH_OCTAVE, 1.0, 1.0, 1.0));
 		return fn -> {
@@ -145,7 +145,8 @@ public final class CubeDensityFunctions {
 					innerBedrockRadius,
 					deepslateDepth,
 					rounding,
-					squareFloor && Math.max(gradient.cubism$fromY(), gradient.cubism$toY()) <= SQUARE_FLOOR_TOP
+					squareFloor && Math.max(gradient.cubism$fromY(), gradient.cubism$toY()) <= SQUARE_FLOOR_TOP,
+					hollow
 				);
 			}
 
@@ -681,7 +682,9 @@ public final class CubeDensityFunctions {
 		int innerBedrockRadius,
 		int deepslateDepth,
 		int rounding,
-		boolean squareFloor
+		boolean squareFloor,
+		/** True on the walls of a hollow cube, whose ground lies outward of the wall and whose up points to the center. */
+		boolean hollow
 	) implements DensityFunction.SimpleFunction {
 		@Override
 		public double compute(FunctionContext context) {
@@ -693,6 +696,11 @@ public final class CubeDensityFunctions {
 			float height = (float) (this.squareFloor
 				? squareCubeDistance(x, y - this.centerY, z, r)
 				: CubePlanetMath.roundedCubeDistance(x, y - this.centerY, z, r, this.rounding));
+			// On a wall of a hollow cube, the vanilla height goes up toward the center, one for one.
+			if (this.hollow) {
+				float t = Mth.clamp((this.surfaceY - height - this.fromCoordinate) / (float) (this.toCoordinate - this.fromCoordinate), 0.0f, 1.0f);
+				return this.fromValue + t * (this.toValue - this.fromValue);
+			}
 			// The crust down to the inner bedrock takes the 128 vanilla heights below the surface, band by band.
 			float vanillaY = height >= 0.0f ? this.surfaceY + height
 				: height <= -core ? this.surfaceY - 128.0f

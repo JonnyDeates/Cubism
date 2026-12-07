@@ -32,7 +32,7 @@ public final class InvertedNether {
 	/** What the Nether of a server is, from the settings of the overworld cube and the generator of the Nether. */
 	public static NetherMode mode(@Nullable ServerLevel overworld, ServerLevel nether) {
 		if (nether.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator && SeamLayout.isSeam(generator)) {
-			return NetherMode.CUBE;
+			return SeamLayout.isHollow(generator) ? NetherMode.HOLLOW_CUBE : NetherMode.CUBE;
 		}
 		// The Floor and Roof Nether has the vanilla generator. A world whose settings ask for the cube but whose generator is
 		// vanilla was made before the cube Nether, and keeps the vanilla Nether.

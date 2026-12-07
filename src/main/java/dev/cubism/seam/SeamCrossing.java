@@ -151,11 +151,17 @@ public final class SeamCrossing {
 			}
 			boolean spectator = entity.isSpectator();
 			int face = layout.crossingFace(center.x, center.y, center.z, spectator ? SPECTATOR_MARGIN : entity instanceof ServerPlayer || ridden(entity) != null ? PLAYER_BACKUP_MARGIN : MARGIN);
+			// A mob that walks into the next wall of the hollow cube goes onto it. A player does that on its own client.
+			boolean upWall = false;
+			if (face < 0 && !(entity instanceof Player)) {
+				face = wallFace(layout, entity, null);
+				upWall = face >= 0;
+			}
 			if (face < 0) {
 				continue;
 			}
 			face = layout.crossingTarget(region, face, center.x, center.y, center.z);
-			Turned transition = turned(layout, entity, face);
+			Turned transition = turned(layout, entity, face, upWall);
 			if (spectator || face == SeamLayout.SPACE || layout.crossingFace(center.x, center.y, center.z, FORCED_MARGIN) >= 0 || landsOn(level, entity, transition.position())) {
 				crossing.add(entity);
 				transitions.add(transition);
@@ -667,15 +673,83 @@ public final class SeamCrossing {
 		return boxes;
 	}
 
+	/**
+	 * How far past the diagonal the center of a walker that pushes against the next wall of the hollow cube must be to go
+	 * onto it, in blocks. A player that stands on one wall against the flat next wall is 0.6 blocks past the diagonal, which
+	 * {@link #MARGIN} never lets it reach: the edge between two walls is concave, and the next wall is in the way.
+	 */
+	public static final double WALL_MARGIN = 0.25;
+
+	/**
+	 * The wall of the hollow cube that an entity walks onto, or -1: it stands on the ground, a wall stops it, and its center is
+	 * {@link #WALL_MARGIN} past the diagonal to that wall. {@code wish} is the way the entity wants to walk in storage axes,
+	 * which must point at the wall; null takes any push, for a mob, whose stopped velocity no longer shows the way.
+	 */
+	public static int wallFace(SeamLayout layout, Entity entity, @Nullable Vec3 wish) {
+		if (!layout.hollow || !entity.onGround() || !entity.horizontalCollision || entity.isPassenger() || GravityLock.locked(entity)) {
+			return -1;
+		}
+		Vec3 center = entity.getBoundingBox().getCenter();
+		int region = SeamInteraction.regionFace(layout, center.x, center.z);
+		int face = layout.crossingFace(center.x, center.y, center.z, WALL_MARGIN);
+		if (region < 0 || face < 0 || !layout.sharesSeam(region, face)) {
+			return -1;
+		}
+		if (wish != null) {
+			Vec3 toward = SeamInteraction.rotate(layout.motion(face, region), new Vec3(0.0, -1.0, 0.0));
+			if (wish.horizontalDistanceSqr() < 1.0E-6 || wish.normalize().dot(toward) < 0.5) {
+				return -1;
+			}
+		}
+		return face;
+	}
+
+	/**
+	 * The face motion from a wall of the hollow cube to the next wall, after a quarter turn about their shared edge that
+	 * takes the way toward the next wall to the up of the first. A look along the first wall at the next one then comes out
+	 * along the next wall, away from the first. The translation is the one of the face motion.
+	 */
+	public static int[] upWallMotion(SeamLayout layout, int from, int to) {
+		int[] m = layout.motion(from, to);
+		Vec3 t = SeamInteraction.rotate(layout.motion(to, from), new Vec3(0.0, -1.0, 0.0));
+		int tx = (int) Math.round(t.x);
+		int tz = (int) Math.round(t.z);
+		// The quarter turn q in the storage frame of the first wall: q t = up, q up = -t, and the edge axis stays.
+		int[] q = {
+			1 - Math.abs(tx), -tx, 0,
+			tx, 0, tz,
+			0, -tz, 1 - Math.abs(tz)
+		};
+		int[] out = new int[12];
+		for (int i = 0; i < 3; i++) {
+			for (int j = 0; j < 3; j++) {
+				out[i * 3 + j] = m[i * 3] * q[j] + m[i * 3 + 1] * q[3 + j] + m[i * 3 + 2] * q[6 + j];
+			}
+		}
+		System.arraycopy(m, 9, out, 9, 3);
+		return out;
+	}
+
 	/** Where a crossing to another face puts an entity: its position, velocity and look in the region of that face. */
 	public record Turned(Vec3 position, Vec3 velocity, float yRot, float xRot) {}
 
 	public static Turned turned(SeamLayout layout, Entity entity, int toFace) {
-		int[] m = layout.motion(SeamInteraction.regionFace(layout, entity.getX(), entity.getZ()), toFace);
+		return turned(layout, entity, toFace, false);
+	}
+
+	/**
+	 * Where a crossing puts an entity, see {@link #turned(SeamLayout, Entity, int)}. {@code upWall} is a walk onto a wall of the hollow
+	 * cube (see {@link #wallFace}): the look of a player turns up with the walk, as if it had gone up a curve between the
+	 * walls, so it looks along the new wall where it looked at it, and walks on.
+	 */
+	public static Turned turned(SeamLayout layout, Entity entity, int toFace, boolean upWall) {
+		int region = SeamInteraction.regionFace(layout, entity.getX(), entity.getZ());
+		int[] m = layout.motion(region, toFace);
+		int[] lookMotion = upWall ? upWallMotion(layout, region, toFace) : m;
 		// The body turns about its center, so the entity stands upright in the new frame at the same place.
 		double halfHeight = entity.getBbHeight() / 2.0;
 		Vec3 center = SeamInteraction.rotate(m, entity.position().add(0.0, halfHeight, 0.0)).add(m[9], m[10], m[11]);
-		Vec3 look = SeamInteraction.rotate(m, Vec3.directionFromRotation(entity.getXRot(), entity.getYRot()));
+		Vec3 look = SeamInteraction.rotate(lookMotion, Vec3.directionFromRotation(entity.getXRot(), entity.getYRot()));
 		// The turned downward direction points away from the edge, the way the entity moves on.
 		Vec3 away = SeamInteraction.rotate(m, new Vec3(0.0, -1.0, 0.0));
 		float yRot;

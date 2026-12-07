@@ -74,6 +74,12 @@ public class CubismMod implements ModInitializer {
 		ResourceLocation.fromNamespaceAndPath(MOD_ID, "seam_nether")
 	);
 
+	/** The inside of a hollow cube whose six walls are floors, see {@code SeamLayout#hollowNether}. */
+	public static final ResourceKey<NoiseGeneratorSettings> HOLLOW_NETHER_SETTINGS = ResourceKey.create(
+		Registries.NOISE_SETTINGS,
+		ResourceLocation.fromNamespaceAndPath(MOD_ID, "hollow_nether")
+	);
+
 	/** Keeps seam chunks loaded. It expires unless {@link SeamTrackingView#refreshTickets} runs again within its timeout. */
 	public static final TicketType<ChunkPos> SEAM_TICKET = TicketType.create(
 		MOD_ID + ":seam", Comparator.comparingLong(ChunkPos::toLong), 3 * SeamTrackingView.REFRESH_TICKS

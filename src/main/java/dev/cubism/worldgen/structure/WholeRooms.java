@@ -44,6 +44,10 @@ public final class WholeRooms {
 	 * would pass as tall. {@code first} is the box of the first piece of the structure, which sets the hinge.
 	 */
 	public static boolean refusesChild(SeamLayout layout, StructurePoolElement element, BoundingBox placed, BoundingBox template, BoundingBox first) {
+		// No fold carries a piece past the wedge of a wall of the hollow cube (see FoldedStarts#addTo).
+		if (layout.hollow) {
+			return !inWedge(layout, placed);
+		}
 		if (layout.splitsAtEdge(placed, template.getYSpan() > FLAT_HEIGHT)) {
 			return true;
 		}

@@ -275,7 +275,7 @@ public final class SeamFaces {
 		for (int f = 0; f < FACES; f++) {
 			if (drawn[f] && layout != null && f != SeamLayout.SPACE) {
 				Vector3d p = position[f];
-				distance[f] = Vector3d.length(p.x - layout.offsetX(f), p.y - layout.centerY - layout.radius, p.z);
+				distance[f] = Vector3d.length(p.x - layout.offsetX(f), p.y - layout.wedgeBoundaryY(layout.radius), p.z);
 			}
 		}
 		int[] order = new int[FACES];

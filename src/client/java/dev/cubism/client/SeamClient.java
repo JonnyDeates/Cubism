@@ -59,7 +59,8 @@ public final class SeamClient {
 		}
 		Vec3 c = layout.cubeOffset(face, camera.x, camera.y, camera.z);
 		Vec3 down = layout.faceDown(face);
-		double up = -(down.x * c.x + down.y * c.y + down.z * c.z);
+		// The height along the axis of the camera wedge, which points along the down of a wall of the hollow cube.
+		double up = Math.abs(down.x * c.x + down.y * c.y + down.z * c.z);
 		double sides = (down.x == 0.0 ? Math.abs(c.x) : 0.0) + (down.y == 0.0 ? Math.abs(c.y) : 0.0) + (down.z == 0.0 ? Math.abs(c.z) : 0.0);
 		// The opposite wedge is a cone from the center. From inside the camera wedge, its nearest point is the center, or a
 		// point on its edge ray toward the camera's corner when the camera is closer to that corner than to the center.

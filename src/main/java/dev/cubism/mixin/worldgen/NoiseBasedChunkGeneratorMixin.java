@@ -555,6 +555,25 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 	 * is outside up to some height and inside above it. That height is about the distance from the face middle, and the
 	 * wedge test settles the ties of the diagonal.
 	 */
+	/**
+	 * The storage Y over the highest block of a column inside its wedge, in the hollow cube, whose wedges widen downward:
+	 * a column is inside up to some height and outside above it. The bottom of the chunk for a column in no region.
+	 */
+	private static int wedgeTop(ChunkAccess chunk, SeamLayout layout, int x, int z) {
+		if (!layout.inRegion(x, z)) {
+			return chunk.getMinBuildHeight();
+		}
+		int across = Math.max(Math.abs(x - layout.offsetX(layout.faceIndexAt(x))), Math.abs(z));
+		int y = Math.clamp(layout.wedgeBoundaryY(across) + 1, chunk.getMinBuildHeight(), (chunk.getMaxBuildHeight() - 1) + 1);
+		while (y <= (chunk.getMaxBuildHeight() - 1) && layout.insideWedge(x, y, z)) {
+			y++;
+		}
+		while (y > chunk.getMinBuildHeight() && !layout.insideWedge(x, y - 1, z)) {
+			y--;
+		}
+		return y;
+	}
+
 	private static int wedgeBottom(ChunkAccess chunk, SeamLayout layout, int x, int z) {
 		if (!layout.inRegion(x, z)) {
 			return (chunk.getMaxBuildHeight() - 1) + 1;
@@ -577,8 +596,10 @@ public abstract class NoiseBasedChunkGeneratorMixin implements CubeSettings.Hold
 		boolean changed = false;
 		for (int x = 0; x < 16; x++) {
 			for (int z = 0; z < 16; z++) {
-				int wedgeBottom = wedgeBottom(chunk, layout, minX + x, minZ + z);
-				for (int y = chunk.getMinBuildHeight(); y < wedgeBottom; y++) {
+				// The outside of a wedge is under it on a planet, and over it on a wall of the hollow cube.
+				int from = layout.hollow ? wedgeTop(chunk, layout, minX + x, minZ + z) : chunk.getMinBuildHeight();
+				int wedgeBottom = layout.hollow ? (chunk.getMaxBuildHeight() - 1) + 1 : wedgeBottom(chunk, layout, minX + x, minZ + z);
+				for (int y = from; y < wedgeBottom; y++) {
 					LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
 					if (section.hasOnlyAir()) {
 						y |= 15;

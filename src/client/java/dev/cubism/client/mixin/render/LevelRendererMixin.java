@@ -17,6 +17,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -138,6 +139,16 @@ public abstract class LevelRendererMixin {
 			return false;
 		}
 		return original.call(dispatcher, entity, frustum, camX, camY, camZ);
+	}
+
+	/**
+	 * The thick fog of the Nether ends 64 blocks away, and the walls of the hollow cube face each other from twice its
+	 * radius, so it hid every wall but the one under the player. The fog of the render distance stays.
+	 */
+	@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/DimensionSpecialEffects;isFoggyAt(II)Z"))
+	private boolean cubism$seeOtherWalls(DimensionSpecialEffects effects, int x, int z, Operation<Boolean> original) {
+		SeamLayout layout = SeamClient.layout;
+		return original.call(effects, x, z) && (layout == null || !layout.hollow);
 	}
 
 	/**

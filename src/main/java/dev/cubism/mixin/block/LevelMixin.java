@@ -123,7 +123,7 @@ public abstract class LevelMixin implements CubeTimeLevel, BlockAndTintGetter, S
 		if (layout == null || !layout.inRegion(pos.getX(), pos.getZ())) {
 			return pos;
 		}
-		int up = pos.getY() - layout.centerY;
+		int up = layout.wedgeHeight(pos.getY());
 		// Above both diagonals of its face, a position is surely in its wedge. This skips the full test on most reads.
 		if (up > Math.abs(pos.getX() - layout.offsetX(layout.faceIndexAt(pos.getX()))) && up > Math.abs(pos.getZ())) {
 			return pos;

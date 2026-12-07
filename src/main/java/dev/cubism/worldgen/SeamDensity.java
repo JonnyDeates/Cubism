@@ -57,10 +57,12 @@ public final class SeamDensity {
 		// The floor of the Nether is a cube 128 blocks across at the smallest size, while the climate of vanilla changes
 		// over hundreds of blocks: read at the floor, all six faces got one or two biomes. Halfway up the cave, a block of
 		// the cube is a block of the climate map, as in vanilla.
-		int surfaceNoiseRadius = layout.nether ? layout.radius + layout.openHeight / 2 : layout.radius;
+		// The walls of the hollow cube read it 32 blocks behind the wall, as far from the center as the middle of the cave of
+		// the cube Nether of the same size, so both get the same spread of biomes.
+		int surfaceNoiseRadius = layout.nether ? (layout.hollow ? layout.radius + 32 : layout.radius + layout.openHeight / 2) : layout.radius;
 		this.cubeRule = CubeDensityFunctions.cubeRule(
 			layout.centerY, layout.radius, surfaceNoiseRadius, layout.surfaceY, layout.innerBedrockRadius, layout.deepslateDepth, layout.edgeRounding(),
-			layout.land(), layout.nether, random
+			layout.land(), layout.nether && !layout.hollow, layout.hollow, random
 		);
 	}
 
@@ -147,7 +149,7 @@ public final class SeamDensity {
 			int face = this.layout.faceIndexAt(x);
 			int across = Math.max(Math.abs(x - this.layout.offsetX(face)), Math.abs(context.blockZ()));
 			// A position of one face that is out of reach of every diagonal reads the noise of its face only.
-			if (context.blockY() - this.layout.centerY - across >= BLEND) {
+			if (this.layout.wedgeHeight(context.blockY()) - across >= BLEND) {
 				return this.input.compute(context);
 			}
 			int[] cube = new int[3];

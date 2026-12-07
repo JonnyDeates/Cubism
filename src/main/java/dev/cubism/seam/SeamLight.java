@@ -35,6 +35,8 @@ public final class SeamLight {
 		// The lowest node in the wedge for each column of the chunk and the columns around it. Above it, the column
 		// stays in the wedge, so a node borders on another wedge when it is the lowest one, or below the lowest one
 		// of a column next to it.
+		// Heights count along the up of the face: on a wall of the hollow cube it points down in storage, see lowestInWedge.
+		int up = layout.hollow ? -1 : 1;
 		int[][] lowest = new int[18][18];
 		for (int i = 0; i < 18; i++) {
 			for (int k = 0; k < 18; k++) {
@@ -54,12 +56,13 @@ public final class SeamLight {
 				int top = Math.max(bottom, Math.max(Math.max(lowest[i - 1][k], lowest[i + 1][k]), Math.max(lowest[i][k - 1], lowest[i][k + 1])) - 1);
 				int x = minX - 1 + i;
 				int z = minZ - 1 + k;
-				for (int y = bottom; y <= top; y++) {
+				for (int t = bottom; t <= top; t++) {
+					int y = up * t;
 					for (Direction direction : Direction.values()) {
 						int ni = i + direction.getStepX();
 						int nk = k + direction.getStepZ();
 						int ny = y + direction.getStepY();
-						if (ny >= lowest[ni][nk] || !layout.ownerStorage(x + direction.getStepX(), ny, z + direction.getStepZ(), owner)) {
+						if (up * ny >= lowest[ni][nk] || !layout.ownerStorage(x + direction.getStepX(), ny, z + direction.getStepZ(), owner)) {
 							continue;
 						}
 						ChunkAccess acrossChunk = level.getChunkSource().getChunkNow(
@@ -90,15 +93,17 @@ public final class SeamLight {
 	 * The lowest storage height of a column that is in the wedge of its face, or {@link Integer#MIN_VALUE} for a
 	 * column in no region, which has no seams. The wedge of a face is where the height above the center is more
 	 * than the distance from the axis of the face, so the lowest node is within a block or two of that distance.
+	 * The height is the storage Y times the up of the face, -1 on a wall of the hollow cube.
 	 */
 	private static int lowestInWedge(SeamLayout layout, int x, int z) {
 		if (!layout.inRegion(x, z)) {
 			return Integer.MIN_VALUE;
 		}
-		int edge = layout.centerY + Math.max(Math.abs(x - layout.offsetX(layout.faceIndexAt(x))), Math.abs(z));
-		for (int y = edge - 2; y <= edge + 2; y++) {
-			if (layout.insideWedge(x, y, z)) {
-				return y;
+		int up = layout.hollow ? -1 : 1;
+		int edge = up * layout.wedgeBoundaryY(Math.max(Math.abs(x - layout.offsetX(layout.faceIndexAt(x))), Math.abs(z)));
+		for (int t = edge - 2; t <= edge + 2; t++) {
+			if (layout.insideWedge(x, up * t, z)) {
+				return t;
 			}
 		}
 		return edge + 3;

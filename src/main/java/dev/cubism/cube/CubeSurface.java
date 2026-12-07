@@ -10,8 +10,9 @@ public final class CubeSurface {
 
 	/** Down along a rounded box normal, or null on its flat top. This is a surface normal, not a gravitational field. */
 	public static @Nullable Vec3 down(SeamLayout layout, double x, double y, double z, double radius) {
+		// The walls of a hollow cube meet at concave edges with no rounding, so each wall is flat up to its diagonals.
 		int bx = Mth.floor(x);
-		if (!layout.inRegion(bx, Mth.floor(z))) {
+		if (!layout.inRegion(bx, Mth.floor(z)) || layout.hollow) {
 			return null;
 		}
 		double cx = x - layout.offsetX(layout.faceIndexAt(bx)) - 0.5;

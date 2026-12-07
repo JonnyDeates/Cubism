@@ -126,7 +126,9 @@ public record CubeSettings(
 		/** A smaller cube of the same type as the overworld, see {@link SeamLayout#nether}. */
 		CUBE("cube"),
 		/** The vanilla Nether, with a gravity that turns up above the middle of the cave, so the roof is a floor too, see {@link InvertedNether}. */
-		FLOOR_AND_ROOF("floor_and_roof");
+		FLOOR_AND_ROOF("floor_and_roof"),
+		/** The inside of a hollow cube, whose six walls are floors that gravity holds you to, see {@link SeamLayout#hollowNether}. */
+		HOLLOW_CUBE("hollow_cube");
 
 		/** The first worlds of this mode saved it as "inverted", which still reads as {@link #FLOOR_AND_ROOF}. */
 		public static final Codec<NetherMode> CODEC = Codec.withAlternative(
@@ -144,7 +146,7 @@ public record CubeSettings(
 
 		/** The noise settings of the Nether generator. The mod finds the cube Nether by its settings. */
 		public ResourceKey<NoiseGeneratorSettings> noiseSettings() {
-			return this == CUBE ? CubismMod.NETHER_SEAM_SETTINGS : NoiseGeneratorSettings.NETHER;
+			return this == CUBE ? CubismMod.NETHER_SEAM_SETTINGS : this == HOLLOW_CUBE ? CubismMod.HOLLOW_NETHER_SETTINGS : NoiseGeneratorSettings.NETHER;
 		}
 
 		@Override

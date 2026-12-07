@@ -66,9 +66,10 @@ public final class FoldedStarts {
 		ChunkGenerator generator, RegistryAccess registries, ChunkGeneratorStructureState state, StructureManager manager,
 		ChunkAccess host, StructureTemplateManager templates
 	) {
+		// A structure of the hollow cube stays whole on its wall: a fold about a concave edge would stand it up the next wall.
 		SeamLayout layout = SeamLayout.of(generator);
 		ChunkPos hostPos = host.getPos();
-		if (layout == null || !layout.inRegion(hostPos.getMiddleBlockX(), hostPos.getMiddleBlockZ())) {
+		if (layout == null || layout.hollow || !layout.inRegion(hostPos.getMiddleBlockX(), hostPos.getMiddleBlockZ())) {
 			return;
 		}
 		int face = layout.faceIndexAt(hostPos.getMiddleBlockX());

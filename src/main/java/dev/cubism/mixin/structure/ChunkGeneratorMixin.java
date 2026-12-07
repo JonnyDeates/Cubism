@@ -36,7 +36,8 @@ public abstract class ChunkGeneratorMixin {
 		if ((Object) this instanceof NoiseBasedChunkGenerator generator && SeamLayout.isNether(generator)) {
 			// The server makes the overworld first. A cube Nether beside a world without a cube gets the smallest cube.
 			SeamLayout overworld = SeamLayout.ofServerLevel(Level.OVERWORLD);
-			SeamLayout layout = SeamLayout.nether(overworld != null ? overworld : SeamLayout.of(CubeSettings.DEFAULT));
+			SeamLayout base = overworld != null ? overworld : SeamLayout.of(CubeSettings.DEFAULT);
+			SeamLayout layout = SeamLayout.isHollow(generator) ? SeamLayout.hollowNether(base) : SeamLayout.nether(base);
 			((CubeSettings.Holder) (Object) generator).cubism$setLayout(layout);
 			((SeamRandomState) (Object) randomState).cubism$enableSeams(layout);
 		} else if ((Object) this instanceof NoiseBasedChunkGenerator generator && generator.generatorSettings().is(CubismMod.SEAM_SETTINGS)) {

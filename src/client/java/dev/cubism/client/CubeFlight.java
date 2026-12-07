@@ -1222,12 +1222,17 @@ public final class CubeFlight {
 		int region = SeamInteraction.regionFace(layout, center.x, center.z);
 		int forced = GravityLock.forcedFace(player);
 		int toFace = layout.spaceHandoff(region, center.x, center.y, center.z, GravityLock.lockFace(layout, player), 0.0);
+		boolean upWall = false;
 		if (toFace < 0) {
 			if (region == SeamLayout.SPACE) {
 				return;
 			}
 			toFace = forced >= 0 ? (forced == region ? -1 : forced)
 				: GravityLock.locked(player) ? -1 : layout.crossingFace(center.x, center.y, center.z, SeamCrossing.MARGIN);
+			if (toFace < 0 && forced < 0 && !flies && body == player) {
+				toFace = SeamCrossing.wallFace(layout, player, wish(player));
+				upWall = toFace >= 0;
+			}
 			if (toFace < 0) {
 				return;
 			}
@@ -1236,7 +1241,7 @@ public final class CubeFlight {
 		// A walker crosses by the rule of the server: far enough past the diagonal, or with ground under it in the new frame.
 		if (forced < 0 && !flies && toFace != SeamLayout.SPACE && region != SeamLayout.SPACE
 			&& layout.crossingFace(center.x, center.y, center.z, SeamCrossing.FORCED_MARGIN) < 0
-			&& !SeamCrossing.landsOn(player.level(), body, SeamCrossing.turned(layout, body, toFace).position())) {
+			&& !SeamCrossing.landsOn(player.level(), body, SeamCrossing.turned(layout, body, toFace, upWall).position())) {
 			return;
 		}
 		if (toFace == SeamLayout.SPACE) {
@@ -1244,7 +1249,7 @@ public final class CubeFlight {
 			((GravityEntityAccess) body).cubism$setSpaceFace(region);
 		}
 		int[] m = layout.motion(region, toFace);
-		SeamCrossing.Turned turned = SeamCrossing.turned(layout, player, toFace);
+		SeamCrossing.Turned turned = SeamCrossing.turned(layout, player, toFace, upWall);
 		if (body != player) {
 			float yawChange = turnBody(body, m, SeamCrossing.turned(layout, body, toFace));
 			if (body instanceof LivingEntity living) {
@@ -1254,7 +1259,27 @@ public final class CubeFlight {
 				living.yHeadRotO += yawChange;
 			}
 		}
-		turnPlayer(player, m, turned);
+		if (upWall) {
+			wallTurn = true;
+		}
+		turnPlayer(player, m, upWall ? SeamCrossing.upWallMotion(layout, region, toFace) : m, turned);
+	}
+
+	/** Set by a walk onto a wall of the hollow cube, whose look turns up with the walk. The camera eases that turn in. */
+	private static boolean wallTurn;
+
+	/** Whether the player walked onto a wall of the hollow cube since the last call. */
+	public static boolean takeWallTurn() {
+		boolean turned = wallTurn;
+		wallTurn = false;
+		return turned;
+	}
+
+	/** The way the movement keys push the player, in storage axes, as vanilla turns its input by the yaw. */
+	private static Vec3 wish(LocalPlayer player) {
+		float sin = Mth.sin(player.getYRot() * Mth.DEG_TO_RAD);
+		float cos = Mth.cos(player.getYRot() * Mth.DEG_TO_RAD);
+		return new Vec3(player.xxa * cos - player.zza * sin, 0.0, player.zza * cos + player.xxa * sin);
 	}
 
 	/**
@@ -1270,12 +1295,13 @@ public final class CubeFlight {
 			// About its own center it came out a few tenths of a block off the seat, and the camera swept there.
 			Vec3 pivot = new Vec3(0.0, vehiclePivotY - player.getY(), 0.0);
 			turned = new SeamCrossing.Turned(SeamInteraction.move(m, player.position().add(pivot)).subtract(pivot), turned.velocity(), turned.yRot(), turned.xRot());
-			turnPlayer(player, m, turned);
+			turnPlayer(player, m, m, turned);
 		}
 	}
 
-	private static void turnPlayer(LocalPlayer player, int[] m, SeamCrossing.Turned turned) {
-		Vector3f oldLook = turnLook(m, look(player.yRotO, player.xRotO));
+	/** {@code lookM} turns the look and the screen, which a walk onto a wall of the hollow cube turns further than the body. */
+	private static void turnPlayer(LocalPlayer player, int[] m, int[] lookM, SeamCrossing.Turned turned) {
+		Vector3f oldLook = turnLook(lookM, look(player.yRotO, player.xRotO));
 		turnBody(player, m, turned);
 		// The chunk cache sorts chunks into the vanilla and the seam store by this center. The server moves it only when
 		// it follows the crossing, and until then the chunks of the new region would be seam chunks.
@@ -1297,11 +1323,11 @@ public final class CubeFlight {
 		player.setXRot(turned.xRot());
 		player.yRotO = yaw(oldLook, turned.yRot());
 		player.xRotO = pitch(oldLook);
-		screenUp.set(turnLook(m, screenUp));
+		screenUp.set(turnLook(lookM, screenUp));
 		// A rider crosses when the packet of its vehicle comes, between two ticks, and the frames until the next tick
 		// blend from the last screen up. Unturned, it rolled the view about 30 degrees, and the seam correction held that
 		// roll and the light of entities and the held item that turns with it, then eased it out.
-		screenUpO.set(turnLook(m, screenUpO));
+		screenUpO.set(turnLook(lookM, screenUpO));
 		syncedLook.set(look(player.getYRot(), player.getXRot()));
 		((TurnableAvatarState) player).cubism$turn(m, player.getBbHeight() / 2.0);
 		if (LoadTrace.active()) {

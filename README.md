@@ -12,7 +12,7 @@ Check out our [wiki](https://github.com/CoolpickB/Cubism/wiki)!
 
 ## Recent changes
 
-- Added the Nether setting of the world: the cube Nether, the vanilla Nether, or the Floor and Roof Nether, whose gravity turns up above the middle of the cave so the roof is a second floor.
+- Added the Nether setting of the world: the cube Nether, the vanilla Nether, the Floor and Roof Nether, whose gravity turns up above the middle of the cave so the roof is a second floor, or the Hollow Cube Nether, the inside of a cube whose six walls are floors.
 - Normalized surface gravity to vanilla strength and added size-dependent, center-directed gravity for natural orbits in space.
 - Made creative/spectator flight ground-relative and corrected elytra steering.
 - Smoothed camera transitions at edges and corners, with independent horizontal and vertical mouse controls.

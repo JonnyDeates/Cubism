@@ -198,9 +198,12 @@ public abstract class CameraMixin implements CameraEye {
 				m[3] * last.x + m[4] * last.y + m[5] * last.z + m[10],
 				m[6] * last.x + m[7] * last.y + m[8] * last.z + m[11]
 			);
+			// A walk onto a wall of the hollow cube turns the look a quarter turn further than the face motion, which only this
+			// correction eases in.
+			boolean wallTurn = this.entity instanceof LocalPlayer && CubeFlight.takeWallTurn();
 			if (carried.distanceToSqr(position) < SEAM_TURN_MAX_JUMP * SEAM_TURN_MAX_JUMP) {
-				if (CubeFlight.hasView(this.entity)
-					|| ClientConfig.edgeCameraTilt() && !GravityLock.locked(this.entity) && !BarrelRoll.rolling(this.entity)) {
+				if (!wallTurn && (CubeFlight.hasView(this.entity)
+					|| ClientConfig.edgeCameraTilt() && !GravityLock.locked(this.entity) && !BarrelRoll.rolling(this.entity))) {
 					// The retained gaze and carried look already describe the same camera in the new storage
 					// frame. Easing a second face turn here would rotate an otherwise stationary world.
 					this.cubism$correction.identity();

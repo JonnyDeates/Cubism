@@ -89,6 +89,6 @@ public final class FeatureTransaction {
 			return false;
 		}
 		int x = pos.getX() - layout.offsetX(layout.faceIndexAt(pos.getX()));
-		return pos.getY() - layout.centerY - Math.max(Math.abs(x), Math.abs(pos.getZ())) < REACH;
+		return layout.wedgeHeight(pos.getY()) - Math.max(Math.abs(x), Math.abs(pos.getZ())) < REACH;
 	}
 }

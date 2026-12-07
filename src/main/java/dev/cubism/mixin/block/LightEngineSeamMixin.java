@@ -106,7 +106,7 @@ public abstract class LightEngineSeamMixin extends LightEngine {
 		if (!layout.inRegion(x, z)) {
 			return false;
 		}
-		int up = y - layout.centerY;
+		int up = layout.wedgeHeight(y);
 		// Above both diagonals of its face, a node is surely in its wedge. This skips the full test on most nodes.
 		if (up > Math.abs(x - layout.offsetX(layout.faceIndexAt(x))) && up > Math.abs(z)) {
 			return false;

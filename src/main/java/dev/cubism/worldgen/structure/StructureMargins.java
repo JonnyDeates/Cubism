@@ -92,7 +92,8 @@ public final class StructureMargins {
 	 * a structure stands in the cave, so this is the width halfway up the cave.
 	 */
 	public static int faceReach(SeamLayout layout) {
-		return layout.nether ? layout.radius + layout.openHeight / 2 : layout.radius;
+		// On a wall of the hollow cube, the wedge narrows with height, and a fortress stands up to about 40 blocks over the wall.
+		return layout.hollow ? layout.radius - 24 : layout.nether ? layout.radius + layout.openHeight / 2 : layout.radius;
 	}
 
 	/**
@@ -129,7 +130,7 @@ public final class StructureMargins {
 	public static ChunkPos inward(SeamLayout layout, BoundingBox box, ChunkPos chunk, int steps) {
 		int faceX = layout.offsetX(layout.faceIndexAt(chunk.getMiddleBlockX()));
 		// The Nether wedge is narrowest at the bottom of the box, and the overworld wedge also at the edges of the face.
-		int width = layout.nether ? box.minY() - layout.centerY : Math.min(layout.radius, box.minY() - layout.centerY);
+		int width = layout.hollow ? layout.wedgeHeight(box.maxY()) : layout.nether ? box.minY() - layout.centerY : Math.min(layout.radius, box.minY() - layout.centerY);
 		int dx = box.maxX() - faceX > width ? -1 : box.minX() - faceX < -width ? 1 : 0;
 		int dz = box.maxZ() > width ? -1 : box.minZ() < -width ? 1 : 0;
 		return new ChunkPos(chunk.x + dx * steps, chunk.z + dz * steps);
@@ -152,7 +153,15 @@ public final class StructureMargins {
 		if (type == StructureType.FORTRESS && layout.nether) {
 			List<StructurePiece> pieces = start.getPieces();
 			StructurePiece throne = pieces.stream().filter(piece -> piece.getType() == StructurePieceType.NETHER_FORTRESS_MONSTER_THRONE).findFirst().orElse(null);
-			return throne != null && placeRoom(layout, pieces, throne.getBoundingBox(), start.getChunkPos(), 0, 0) ? start : null;
+			if (throne == null || !placeRoom(layout, pieces, throne.getBoundingBox(), start.getChunkPos(), 0, 0)) {
+				return null;
+			}
+			if (!layout.hollow) {
+				return start;
+			}
+			// No fold carries a piece past the wedge of a wall of the hollow cube, so only the pieces whole in it stay.
+			List<StructurePiece> kept = pieces.stream().filter(piece -> WholeRooms.inWedge(layout, piece.getBoundingBox())).toList();
+			return new StructureStart(structure.value(), start.getChunkPos(), start.getReferences(), new PiecesContainer(kept));
 		}
 		if (type != StructureType.MINESHAFT && type != StructureType.STRONGHOLD) {
 			return fits(layout, structure, start) ? start : null;
@@ -188,7 +197,7 @@ public final class StructureMargins {
 		int faceX = layout.offsetX(layout.faceIndexAt(start.getMiddleBlockX()));
 		for (int lift = firstLift; lift <= Math.max(firstLift, lastLift); lift++) {
 			// A Nether wedge is wider than the floor of its face. The blocks on the boundary belong to the next face.
-			int depth = room.minY() + lift - layout.centerY;
+			int depth = layout.hollow ? layout.wedgeHeight(room.maxY() + lift) : room.minY() + lift - layout.centerY;
 			int half = (layout.nether ? depth : Math.min(layout.radius, depth)) - 1;
 			int dx = shift(room.minX() - faceX, room.maxX() - faceX, half);
 			int dz = shift(room.minZ(), room.maxZ(), half);
