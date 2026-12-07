@@ -33,6 +33,18 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 public final class SeamLayout {
 	/** Faces in storage order. UP and EAST are next to each other so that their shared edge is the one seam. */
 	public static final Direction[] FACES = {Direction.UP, Direction.EAST, Direction.DOWN, Direction.WEST, Direction.SOUTH, Direction.NORTH};
+
+	static {
+		// OctahedralGroup.rotate(Direction) fills its table on first use and stores the map before it fills it, so a
+		// mesh thread could read a half-filled map and get null. Filling every table here, before any seam reads them,
+		// makes the later reads safe.
+		for (OctahedralGroup group : OctahedralGroup.values()) {
+			for (Direction direction : Direction.values()) {
+				group.rotate(direction);
+			}
+		}
+	}
+
 	/**
 	 * The region of outer space, after the faces. It stores plain cube positions, in the frame of the UP face moved along
 	 * X to {@link #SPACE_X}, so an entity there never crosses a diagonal. It holds what no face can store: the air above
