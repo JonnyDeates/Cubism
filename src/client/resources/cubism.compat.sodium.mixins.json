@@ -8,6 +8,8 @@
 		"ChunkTrackerMixin",
 		"DefaultChunkRendererMixin",
 		"DefaultShaderInterfaceMixin",
+		"InvertedFluidRendererMixin",
+		"InvertedLevelSliceMixin",
 		"LevelSliceMixin",
 		"ShaderLoaderMixin",
 		"SodiumWorldRendererMixin",

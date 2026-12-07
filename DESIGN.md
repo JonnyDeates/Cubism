@@ -95,7 +95,7 @@ The Steadfast effect keeps you on the face where you stand. Use it to mine near 
 - A structure that folds across an edge loses the part in the corner past two edges. Strongholds, monuments and mansions do not cross an edge.
 - The edge rounding stops at the surface. Underground, caves and lakes meet the diagonal in a straight line.
 - The Nether edges have the smallest rounding at every setting. The Nether does not generate before the first player joins.
-- In the Floor and Roof Nether, mobs find no paths on the roof: above the middle they stand, turn, fall and hit what they reach, but they do not walk to a target. Mobs still spawn only on ground below their feet. With Sodium, fluids above the middle are drawn as in vanilla, so lava that flows under the roof shows its surface at the bottom of its block. Elytra flight, minecarts, boats, striders on lava and the death and sleep poses are not turned over.
+- In the Floor and Roof Nether, mobs find no paths on the roof: above the middle they stand, turn, fall and hit what they reach, but they do not walk to a target. Mobs still spawn only on ground below their feet. Elytra flight, minecarts, boats, striders on lava and the death and sleep poses are not turned over.
 - Chunks are not culled across faces. On a small cube at a high view distance, the whole opposite face is sent.
 - Entities and particles use the light of the face the camera is on.
 - Of the shader packs, only Complementary Unbound r5.9.3 follows the shape of the cube.
