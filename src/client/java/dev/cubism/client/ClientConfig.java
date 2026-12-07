@@ -13,6 +13,7 @@ import java.util.Properties;
 public final class ClientConfig {
 	private static final String SHOW_STORAGE_LINE = "showStorageLine";
 	private static final String EDGE_CAMERA_TILT = "edgeCameraTilt";
+	private static final String STABILIZED_FACE_CAMERA = "stabilizedFaceCamera";
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("cubism-client.properties");
 	private static final Properties PROPERTIES = read();
 
@@ -39,10 +40,12 @@ public final class ClientConfig {
 	public static final boolean showStorageLine = Boolean.parseBoolean(PROPERTIES.getProperty(SHOW_STORAGE_LINE, "false"));
 
 	/**
-	 * Whether the camera on the ground turns with the ground over a rounded edge. Off, the camera stays upright on the
-	 * face and turns at the seam, for players who feel sick from the tilt. Set in the Accessibility options.
+	 * Whether the selected camera follows the incline across the face. Off, its on-foot target stays upright until
+	 * near a seam. Movement and the avatar follow the supporting ground; eye placement has its own smooth reference.
 	 */
 	private static boolean edgeCameraTilt = Boolean.parseBoolean(PROPERTIES.getProperty(EDGE_CAMERA_TILT, "true"));
+	/** Choose damped, horizon-leveling face transitions instead of the classic rounded-face tilt. */
+	private static boolean stabilizedFaceCamera = Boolean.parseBoolean(PROPERTIES.getProperty(STABILIZED_FACE_CAMERA, "false"));
 
 	private ClientConfig() {
 	}
@@ -57,6 +60,19 @@ public final class ClientConfig {
 		store(PROPERTIES);
 	}
 
+	public static boolean stabilizedFaceCamera() {
+		return stabilizedFaceCamera;
+	}
+
+	public static void setStabilizedFaceCamera(boolean value) {
+		if (stabilizedFaceCamera != value) {
+			stabilizedFaceCamera = value;
+			CubeFlight.cameraModeChanged();
+		}
+		PROPERTIES.setProperty(STABILIZED_FACE_CAMERA, Boolean.toString(value));
+		store(PROPERTIES);
+	}
+
 	private static Properties read() {
 		Properties properties = new Properties();
 		if (Files.exists(FILE)) {
@@ -66,8 +82,9 @@ public final class ClientConfig {
 				return properties;
 			}
 		}
-		if (properties.getProperty(SHOW_STORAGE_LINE) == null) {
-			properties.setProperty(SHOW_STORAGE_LINE, "false");
+		boolean changed = properties.putIfAbsent(SHOW_STORAGE_LINE, "false") == null;
+		changed |= properties.putIfAbsent(STABILIZED_FACE_CAMERA, "false") == null;
+		if (changed) {
 			store(properties);
 		}
 		return properties;
@@ -75,7 +92,7 @@ public final class ClientConfig {
 
 	private static void store(Properties properties) {
 		try (Writer writer = Files.newBufferedWriter(FILE)) {
-			properties.store(writer, "Cubism client options. showStorageLine: show the storage position on the F3 screen. edgeCameraTilt: true or false.");
+			properties.store(writer, "Cubism client options. showStorageLine: show the storage position on the F3 screen. edgeCameraTilt: true or false. stabilizedFaceCamera: true for Stabilized, false for Classic.");
 		} catch (IOException ignored) {
 			// The values in memory still apply when the file cannot be written.
 		}

@@ -2,6 +2,7 @@ package dev.cubism.client;
 
 import dev.cubism.client.mixin.world.AbstractMinecartAccessor;
 import dev.cubism.cube.SeamLayout;
+import dev.cubism.cube.CubeSurface;
 import dev.cubism.seam.SeamInteraction;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -155,7 +156,7 @@ public final class CrossingCarts {
 		SeamLayout layout = SeamLayout.of(cart.level());
 		Vec3 middle = cart.getBoundingBox().getCenter();
 		int region = layout == null ? -1 : SeamInteraction.regionFace(layout, middle.x, middle.z);
-		Vec3 gravity = region < 0 || region == SeamLayout.SPACE ? null : layout.gravity.airGravity(middle.x, middle.y, middle.z, layout.edgeRounding());
+		Vec3 gravity = region < 0 || region == SeamLayout.SPACE ? null : CubeSurface.down(layout, middle.x, middle.y, middle.z, layout.edgeRounding());
 		Vec3 along = gravity == null ? Vec3.ZERO : gravity.cross(new Vec3(0.0, 1.0, 0.0));
 		if (along.lengthSqr() < 1.0E-4) {
 			return way;

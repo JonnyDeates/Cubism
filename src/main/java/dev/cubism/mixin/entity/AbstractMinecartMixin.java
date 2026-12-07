@@ -1,6 +1,8 @@
 package dev.cubism.mixin.entity;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.cubism.cube.SeamLayout;
+import dev.cubism.gravity.GravityMotion;
 import dev.cubism.seam.SeamCrossing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -10,6 +12,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * A cart on its way across an edge moves along the gap there in place of the minecart physics (SeamCrossing.guideAcross).
- * Rail slopes pull along the turned gravity over a rounded edge (SeamCrossing.slopePull) in place of the storage down.
+ * Both parts of vanilla rail acceleration use the local ground-normal strength (SeamCrossing.slopePull).
  */
 @Mixin(AbstractMinecart.class)
 public abstract class AbstractMinecartMixin extends Entity {
@@ -33,6 +36,18 @@ public abstract class AbstractMinecartMixin extends Entity {
 
 	protected AbstractMinecartMixin(EntityType<?> type, Level level) {
 		super(type, level);
+	}
+
+	/** Track speed limits must not clip a free body's sideways orbital velocity in vacuum. */
+	@ModifyExpressionValue(method = "comeOffTrack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/vehicle/AbstractMinecart;getMaxSpeed()D"))
+	private double cubism$vacuumSpeed(double speed) {
+		return !this.onGround() && GravityMotion.airDensity(this) == 0.0 ? Double.MAX_VALUE : speed;
+	}
+
+	/** The air drag off the rails fades in vacuum, as for items and projectiles (AirDragMixin). */
+	@ModifyConstant(method = "comeOffTrack", constant = @Constant(doubleValue = 0.95))
+	private double cubism$atmosphericDrag(double drag) {
+		return GravityMotion.airDrag(this, drag);
 	}
 
 	/** The minecart physics of the server runs from the gravity after the portal to the fluid push. */
@@ -69,27 +84,27 @@ public abstract class AbstractMinecartMixin extends Entity {
 
 	@ModifyConstant(method = "moveAlongTrack", require = 1, constant = @Constant(doubleValue = SLIDE_SPEED))
 	private double cubism$noStraightSlide(double slideSpeed) {
-		return this.cubism$turned() ? 0.0 : slideSpeed;
+		return this.cubism$railGravity() != null ? 0.0 : slideSpeed;
 	}
 
 	/**
-	 * Vanilla also speeds a cart up by the drop of its storage height after a move. The rails across a cut corner drop
-	 * toward the seam in the storage of both faces, so a cart sped up toward the seam and slowed down away from it,
-	 * against the slope of {@link SeamCrossing#slopePull}.
+	 * Vanilla's height-change term accelerates downhill travel and brakes uphill travel in addition to its initial
+	 * slide impulse. Ground-normal gravity agrees with that slope: scale the term instead of deleting it everywhere.
 	 */
 	@ModifyConstant(method = "moveAlongTrack", require = 1, constant = @Constant(doubleValue = 0.05))
-	private double cubism$noStraightDrop(double rate) {
-		return this.cubism$turned() ? 0.0 : rate;
+	private double cubism$scaledHeightChange(double rate) {
+		Vec3 pull = this.cubism$railGravity();
+		return pull == null ? rate : rate * -pull.y;
 	}
 
 	@Unique
-	private boolean cubism$turned() {
+	private @Nullable Vec3 cubism$railGravity() {
 		SeamLayout layout = SeamLayout.of(this.level());
 		if (layout == null) {
-			return false;
+			return null;
 		}
 		Vec3 center = this.getBoundingBox().getCenter();
-		return layout.gravity.airGravity(center.x, center.y, center.z) != null;
+		return layout.gravity.accelerationAt(center.x, center.y, center.z);
 	}
 
 	/** Before vanilla reads the speed: it keeps the speed in a local and sets it back after the slope. */

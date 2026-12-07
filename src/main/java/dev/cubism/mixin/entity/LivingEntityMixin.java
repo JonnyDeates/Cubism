@@ -1,11 +1,14 @@
 package dev.cubism.mixin.entity;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import dev.cubism.gravity.GravityLock;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalFloatRef;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import dev.cubism.gravity.GravityMotion;
 import dev.cubism.seam.SeamContact;
-import dev.cubism.seam.SeamCrossing;
 import dev.cubism.seam.SeamInteraction;
 import dev.cubism.cube.SeamLayout;
 import net.minecraft.core.BlockPos;
@@ -13,6 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.FlyingAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -21,26 +25,16 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends Entity {
-	/** Edge gravity starts only this far from the ground along the pull, in blocks. */
-	@Unique private static final double EDGE_GRAVITY_GROUND_GAP = 3.0;
-	/** Vertical push per tick of jump or sneak in zero pull, as in water. */
-	@Unique private static final double SPACE_SWIM_RISE = 0.04;
-	/** The face region where the entity last stood or flew, or -1 before the first air tick. */
-	@Unique private int cubism$fallStartFace = -1;
-
-	@Shadow protected boolean jumping;
-
-	/** Set when this travel took the walk and air branch, which reads the friction of the ground. */
-	@Unique private boolean cubism$travelInAir;
+	/** The gravity of this travel, as vanilla works it out after the slow falling. */
+	@Unique private double cubism$travelGravity;
 
 	public LivingEntityMixin(EntityType<?> type, Level level) {
 		super(type, level);
@@ -49,7 +43,6 @@ public abstract class LivingEntityMixin extends Entity {
 	// The friction of the ground past the wedge is the friction of the block across the seam (see SeamContact).
 	@WrapOperation(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"))
 	private BlockState cubism$frictionAcrossSeam(Level level, BlockPos pos, Operation<BlockState> original) {
-		this.cubism$travelInAir = true;
 		return SeamContact.acting(level, pos, original.call(level, pos));
 	}
 
@@ -76,67 +69,146 @@ public abstract class LivingEntityMixin extends Entity {
 		return layout == null ? source : SeamInteraction.intoRegionOf(layout, source, this.getX(), this.getZ());
 	}
 
-	/** The gravity of vanilla for this tick: slow falling holds a fall to 0.01. */
-	@Unique
-	private double cubism$effectiveGravity() {
+	/**
+	 * Falling is motion along gravity, including after a crossing where storage Y can have changed sign. Travel reads
+	 * this flag for slow falling and for the sinking in fluids. The gravity of the tick follows from it as in vanilla,
+	 * and the handlers below read it here, as the locals of travel have no names outside the development game.
+	 */
+	@ModifyVariable(method = "travel", at = @At("STORE"))
+	private boolean cubism$fallingAlongGravity(boolean falling) {
+		Vec3 pull = GravityMotion.pull(this);
+		boolean along = pull == null ? falling : this.getDeltaMovement().dot(pull) >= 0.0;
 		double gravity = this.getGravity();
-		return this.getDeltaMovement().y <= 0.0 && ((LivingEntity) (Object) this).hasEffect(MobEffects.SLOW_FALLING) ? Math.min(gravity, 0.01) : gravity;
+		this.cubism$travelGravity = along && ((LivingEntity) (Object) this).hasEffect(MobEffects.SLOW_FALLING) ? Math.min(gravity, 0.01) : gravity;
+		return along;
 	}
 
 	/**
-	 * Vanilla pulls straight down in the frame of the face. Over an edge the pull turns to {@code CubeGravity.airGravity},
-	 * applied with the same drag as the vanilla pull. Only with no ground close along the pull: the rounded edge is a
-	 * stair of blocks, and a pull during each short drop from one step to the next would slide the entity down the
-	 * stair. Past the diagonal, the ground of the next face lies along the pull, not straight down. A fall that stays
-	 * on the face it started from keeps the vanilla pull, also near an edge.
+	 * Drift first, then kick: vanilla's travel order is a symplectic step when vacuum drag is one. Travel subtracts its
+	 * own gravity from the vertical part next, so that part gets the gravity back and the vertical pull instead.
 	 */
-	@Inject(method = "travel", at = @At("TAIL"))
-	private void cubism$edgeGravity(Vec3 input, CallbackInfo ci) {
-		// Swimming and gliding have their own pull.
-		if (!this.cubism$travelInAir) {
+	@WrapOperation(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;handleRelativeFrictionAndCalculateMovement(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;"))
+	private Vec3 cubism$physicalMovement(LivingEntity self, Vec3 input, float friction, Operation<Vec3> original,
+		@Share("acceleration") LocalRef<Vec3> shared, @Share("movement") LocalRef<Vec3> sharedMovement, @Share("blockFriction") LocalFloatRef blockFriction) {
+		// Travel took the block friction while the entity still stood, so the takeoff tick keeps it.
+		blockFriction.set(this.onGround() ? friction : 1.0F);
+		Vec3 movement = original.call(self, input, friction);
+		double gravity = this.cubism$travelGravity;
+		Vec3 pull = self.hasEffect(MobEffects.LEVITATION) || self instanceof Player player && player.getAbilities().flying
+			? null : GravityMotion.acceleration(this, gravity);
+		if (pull == null) {
+			return movement;
+		}
+		pull = GravityMotion.supported(this, pull, movement);
+		shared.set(pull);
+		sharedMovement.set(movement.add(pull.x, 0.0, pull.z));
+		return movement.add(pull.x, pull.y + gravity, pull.z);
+	}
+
+	@WrapOperation(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V", ordinal = 3))
+	private void cubism$physicalAirDrag(LivingEntity self, double x, double y, double z, Operation<Void> original,
+		@Share("acceleration") LocalRef<Vec3> shared, @Share("movement") LocalRef<Vec3> sharedMovement, @Share("blockFriction") LocalFloatRef sharedFriction) {
+		Vec3 pull = shared.get();
+		if (pull == null || this.onGround()) {
+			original.call(self, x, y, z);
+		} else {
+			// On the takeoff tick blockFriction still belongs to the supporting face. Folding it into gravity-frame
+			// drag transferred normal jump lift into horizontal speed, driving sprint jumps into the obstacle.
+			float airDrag = 0.91F;
+			float blockFriction = sharedFriction.get();
+			float verticalFriction = self instanceof FlyingAnimal ? airDrag : 0.98F;
+			// Vanilla scaled the vertical part by the drag of a flying animal times the block friction.
+			double movementY = y / (self instanceof FlyingAnimal ? blockFriction * airDrag : verticalFriction);
+			Vec3 movement = sharedMovement.get();
+			Vec3 contact = new Vec3(movement.x * blockFriction, movementY, movement.z * blockFriction);
+			double density = GravityMotion.airDensity(this);
+			Vec3 dragged = GravityMotion.drag(contact, GravityMotion.pull(this), Math.pow(airDrag, density), Math.pow(verticalFriction, density));
+			original.call(self, dragged.x, dragged.y, dragged.z);
+		}
+	}
+
+	/** Gravity and lift act along physical up. The strength is the field's, which can differ from vanilla's in space. */
+	@WrapOperation(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;add(DDD)Lnet/minecraft/world/phys/Vec3;", ordinal = 1))
+	private Vec3 cubism$glidePull(Vec3 movement, double x, double y, double z, Operation<Vec3> original) {
+		double gravity = this.cubism$travelGravity;
+		Vec3 pull = gravity == 0.0 ? null : GravityMotion.acceleration(this, gravity);
+		return pull == null || pull.lengthSqr() < 1.0E-16 ? original.call(movement, x, y, z)
+			: movement.subtract(pull.scale(y / gravity));
+	}
+
+	/** Wings require air for lift, steering and drag. In vacuum they follow the same kick-drift orbit as a projectile. */
+	@WrapOperation(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V", ordinal = 6))
+	private void cubism$glideAtmosphere(LivingEntity self, Vec3 glided, Operation<Void> original) {
+		double density = GravityMotion.airDensity(this);
+		Vec3 acceleration = density < 1.0 ? GravityMotion.acceleration(this, this.cubism$travelGravity) : null;
+		if (acceleration == null) {
+			original.call(self, glided);
 			return;
 		}
-		this.cubism$travelInAir = false;
-		SeamLayout layout = SeamLayout.of(this.level());
-		if (layout == null) {
-			return;
+		// The glide starts from the velocity that is still set.
+		Vec3 ballistic = this.getDeltaMovement().add(acceleration);
+		original.call(self, density == 0.0 ? ballistic : ballistic.lerp(glided, density));
+	}
+
+	/** Snapping small storage-axis components to zero bends a ballistic path near its apex. */
+	@WrapOperation(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V", ordinal = 0))
+	private void cubism$keepAirMomentum(LivingEntity self, double x, double y, double z, Operation<Void> original) {
+		if (!this.onGround() && !self.isInLiquid() && !self.onClimbable() && SeamLayout.of(this.level()) != null) {
+			// The velocity is still the one that vanilla snapped.
+			Vec3 movement = self.getDeltaMovement();
+			original.call(self, movement.x, movement.y, movement.z);
+		} else {
+			original.call(self, x, y, z);
 		}
-		// In space the frame of the region is the cube frame, and the vanilla pull goes to the bottom of the UP face.
-		// It is replaced with the pull of space, which is zero past the exosphere, so a body floats there.
-		Vec3 space = SeamCrossing.spacePull(layout, this);
-		if (space != null) {
-			if (!this.isNoGravity() && !((LivingEntity) (Object) this).hasEffect(MobEffects.LEVITATION) && !((Object) this instanceof Player player && player.getAbilities().flying)) {
-				double gravity = this.cubism$effectiveGravity();
-				this.setDeltaMovement(this.getDeltaMovement().add(gravity * space.x * 0.91, gravity * (space.y + 1.0) * 0.98, gravity * space.z * 0.91));
+	}
+
+	// Vanilla sets the jump power as the vertical speed.
+	@WrapOperation(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V"))
+	private void cubism$jumpAlongUp(LivingEntity self, double x, double y, double z, Operation<Void> original) {
+		Vec3 pull = GravityMotion.pull(this);
+		// A grounded jump pushes away from the supporting collision face, preserving tangential momentum.
+		// Tilting this impulse with gravity launched the body into uphill blocks before its feet cleared them.
+		if (pull == null || this.onGround()) {
+			original.call(self, x, y, z);
+		} else {
+			Vec3 jumped = GravityMotion.jump(this.getDeltaMovement(), y, pull);
+			original.call(self, jumped.x, jumped.y, jumped.z);
+		}
+	}
+
+
+	/** Grounded sprint follows the supporting surface; a gravity-tangent boost was pushing uphill jumps into it. */
+	@WrapOperation(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;addDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
+	private void cubism$sprintJump(LivingEntity self, Vec3 impulse, Operation<Void> original) {
+		Vec3 down = GravityMotion.pull(this);
+		if (down != null && down.lengthSqr() >= 1.0E-16) {
+			Vec3 look = self.getLookAngle();
+			Vec3 tangent = look.subtract(down.scale(look.dot(down) / down.lengthSqr()));
+			if (tangent.lengthSqr() < 1.0E-4) {
+				tangent = impulse.subtract(down.scale(impulse.dot(down) / down.lengthSqr()));
 			}
-			// With no pull left a body has nothing to push against, so jump rises and sneak sinks, as when swimming. Up is
-			// where the view shows up: away from the cube center, as the camera frame of the planet.
-			// The push grows as the pull fades, so there is no switch between falling and swimming.
-			double authority = 1.0 - Math.min(1.0, space.length());
-			if (authority > 0.02 && (Object) this instanceof Player swimmer && !swimmer.getAbilities().flying && this.jumping != swimmer.isShiftKeyDown()) {
-				Vec3 center = this.getBoundingBox().getCenter();
-				Vec3 up = layout.cubeOffset(SeamLayout.SPACE, center.x, center.y, center.z);
-				if (up.lengthSqr() > 1.0E-6) {
-					this.setDeltaMovement(this.getDeltaMovement().add(up.normalize().scale(authority * (this.jumping ? SPACE_SWIM_RISE : -SPACE_SWIM_RISE))));
-				}
+			if (this.onGround()) {
+				tangent = new Vec3(tangent.x, 0.0, tangent.z);
 			}
-			return;
+			if (tangent.lengthSqr() >= 1.0E-4) {
+				impulse = tangent.normalize().scale(impulse.length());
+			}
 		}
-		int face = SeamInteraction.regionFace(layout, this.getX(), this.getZ());
-		if (this.onGround() || ((LivingEntity) (Object) this).hasEffect(MobEffects.LEVITATION) || GravityLock.locked(this)
-			|| (Object) this instanceof Player player && player.getAbilities().flying || this.cubism$fallStartFace < 0) {
-			this.cubism$fallStartFace = face;
-			return;
-		}
-		if (face == this.cubism$fallStartFace) {
-			return;
-		}
-		Vec3 center = this.getBoundingBox().getCenter();
-		Vec3 direction = layout.gravity.airGravity(center.x, center.y, center.z);
-		if (direction == null || !this.level().noCollision(this, this.getBoundingBox().expandTowards(direction.scale(EDGE_GRAVITY_GROUND_GAP)))) {
-			return;
-		}
-		double gravity = this.cubism$effectiveGravity();
-		this.setDeltaMovement(this.getDeltaMovement().add(gravity * direction.x * 0.91, gravity * (direction.y + 1.0) * 0.98, gravity * direction.z * 0.91));
+		original.call(self, impulse);
+	}
+
+	/** Fluid drag and its small sinking impulse keep their vanilla strength, directed along the same field. */
+	@WrapMethod(method = "getFluidFallingAdjustedMovement")
+	private Vec3 cubism$fluidPull(double gravity, boolean falling, Vec3 movement, Operation<Vec3> original) {
+		Vec3 pull = GravityMotion.pull(this);
+		Vec3 adjusted = original.call(gravity, pull == null ? falling : movement.dot(pull) >= 0.0, movement);
+		return pull == null ? adjusted : movement.subtract(pull.scale(adjusted.y - movement.y));
+	}
+
+	// The sinking in lava, the first add of travel.
+	@WrapOperation(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;add(DDD)Lnet/minecraft/world/phys/Vec3;", ordinal = 0))
+	private Vec3 cubism$lavaPull(Vec3 movement, double x, double y, double z, Operation<Vec3> original) {
+		Vec3 pull = GravityMotion.pull(this);
+		return pull == null ? original.call(movement, x, y, z) : movement.subtract(pull.scale(y));
 	}
 }

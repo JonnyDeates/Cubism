@@ -23,6 +23,8 @@
 		"debug.ChunkStatusTasksMixin",
 		"entity.AbstractBoatMixin",
 		"entity.AbstractMinecartMixin",
+		"entity.AirDragDoubleMixin",
+		"entity.AirDragMixin",
 		"entity.BlockCollisionsMixin",
 		"entity.EntityContactMixin",
 		"entity.EntityTickHoldMixin",

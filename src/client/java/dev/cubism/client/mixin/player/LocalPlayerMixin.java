@@ -4,7 +4,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.cubism.client.CubeFlight;
+import dev.cubism.gravity.GravityMotion;
 import dev.cubism.seam.ItemAim;
+import dev.cubism.cube.SeamLayout;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
@@ -27,7 +29,7 @@ public abstract class LocalPlayerMixin extends LivingEntity implements ItemAim.S
 
 	@Override
 	public Vec3 cubism$itemEye() {
-		return CubeFlight.eyePosition(this, 1.0F, this.getEyePosition());
+		return CubeFlight.pickEye(this, 1.0F, this.getEyePosition());
 	}
 
 	/** Inside the air frame of {@link CubeFlight}, the move of vanilla still collides in the face frame. */
@@ -40,7 +42,7 @@ public abstract class LocalPlayerMixin extends LivingEntity implements ItemAim.S
 		}
 	}
 
-	// Creative flight goes up and down along the up of the air frame.
+	// Powered ascent/descent follows its ground-relative control frame, including during a handoff.
 	@WrapOperation(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;add(DDD)Lnet/minecraft/world/phys/Vec3;"))
 	private Vec3 cubism$flyUpInAirFrame(Vec3 velocity, double x, double y, double z, Operation<Vec3> original) {
 		Vec3 change = CubeFlight.upInFrame((LocalPlayer) (Object) this, new Vec3(x, y, z));
@@ -63,9 +65,14 @@ public abstract class LocalPlayerMixin extends LivingEntity implements ItemAim.S
 	@Override
 	public void moveRelative(float speed, Vec3 input) {
 		LocalPlayer player = (LocalPlayer) (Object) this;
-		Quaternionf space = CubeFlight.spaceMoveFrame(player);
+		Quaternionf space = CubeFlight.airborneMoveFrame(player);
 		Vec3 push = space == null ? cubism$inputVector(input, speed, CubeFlight.moveYaw(player))
 			: CubeFlight.fromFrame(space, cubism$inputVector(input, speed, CubeFlight.yawInFrame(player, space)));
+		SeamLayout layout = SeamLayout.of(this.level());
+		boolean ordinaryAir = !player.getAbilities().flying && !player.isFallFlying()
+			&& !this.onGround() && !this.isInLiquid() && !this.onClimbable();
+		double density = layout != null && ordinaryAir ? GravityMotion.airDensity(player) : 1.0;
+		push = push.scale(density);
 		this.setDeltaMovement(this.getDeltaMovement().add(push));
 	}
 

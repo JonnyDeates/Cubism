@@ -36,7 +36,15 @@ public abstract class GameRendererPickMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getEyePosition(F)Lnet/minecraft/world/phys/Vec3;")
 	)
 	private Vec3 cubism$pickFromShownEye(Entity camera, float partialTicks, Operation<Vec3> original) {
-		return CubeFlight.eyePosition(camera, partialTicks, original.call(camera, partialTicks));
+		return CubeFlight.pickEye(camera, partialTicks, original.call(camera, partialTicks));
+	}
+
+	@WrapOperation(
+		method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewVector(F)Lnet/minecraft/world/phys/Vec3;")
+	)
+	private Vec3 cubism$pickAlongShownLook(Entity camera, float partialTicks, Operation<Vec3> original) {
+		return CubeFlight.viewLook(camera, partialTicks, original.call(camera, partialTicks));
 	}
 
 	/**
