@@ -4,19 +4,11 @@ Read [DESIGN.md](DESIGN.md) first. It gives the core model of the cube that ever
 
 ## What we accept
 
-We accept pull requests for these changes:
+This is a fork of Cubism. It accepts pull requests for fixes, new features, support for other mods and shader packs, and corrections to the documentation.
 
-- Fixes for bugs.
-- Support for other mods and shader packs.
-- Corrections to the documentation.
-
-We do not accept these changes:
-
-- New features or large changes to gameplay. If you want a feature, open an issue first. Start the work only after the maintainer agrees to it in that issue.
-- New dependencies. This includes libraries, test frameworks, Gradle plugins and Maven repositories. The only exception is a mod that you add support for (see "Add support for a mod").
-- Changes that the purpose of the pull request does not need, for example new formatting or new names in other files.
-
-Each pull request must contain one change. We close a pull request that does not obey these rules.
+- For a large feature, open an issue first so that the design can be talked over.
+- Ask before you add a dependency. This includes libraries, test frameworks, Gradle plugins and Maven repositories. A mod that you add support for needs no question (see "Add support for a mod").
+- Keep a pull request to one change, with no new formatting or new names in other files.
 
 AI coding agents must also obey [AGENTS.md](AGENTS.md).
 
