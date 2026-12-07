@@ -82,6 +82,16 @@ public record CubeSettings(
 		faceBiomes = Map.copyOf(faceBiomes);
 	}
 
+	/**
+	 * The rounding of the edges, at most the radius. The rounded cube keeps a core of radius minus rounding, and a
+	 * rounding past the radius, such as the largest rounding on Pocket Edition, gave a negative core and crashed the
+	 * generator. The setting keeps its own value, so a larger size gets the full rounding back.
+	 */
+	@Override
+	public int edgeRounding() {
+		return Math.min(this.edgeRounding, CubePlanetMath.getRadiusBlocks(this.diameterChunks));
+	}
+
 	public enum ClimateMode implements StringRepresentable {
 		/** The climate of the noise, as in vanilla. */
 		EVEN("even"),
