@@ -30,6 +30,7 @@ Each package holds one feature. The mixins of a feature are in a subpackage of `
 |---|---|
 | `dev.cubism.cube` | The shape of the cube (`SeamLayout`), its gravity (`CubeGravity`), the paths over edges and the sizes |
 | `dev.cubism.seam` | Blocks, light, updates and entities across a seam |
+| `dev.cubism.system` | The solar system: the orbits, the seed of each planet, rockets in space and the flight between planets |
 | `dev.cubism.worldgen` | Terrain, biomes, pregeneration and the Customize settings |
 | `dev.cubism.worldgen.structure` | Structures and features that meet an edge |
 | `dev.cubism.gravity` | Steadfast and the gravity of entities |
@@ -38,7 +39,7 @@ Each package holds one feature. The mixins of a feature are in a subpackage of `
 | `dev.cubism.loot` | Other sources for the loot of structures that can be missing |
 | `dev.cubism.client` | The camera and the movement of the player over an edge |
 | `dev.cubism.client.render` | Seam rendering, sky, clouds, weather and the planet view |
-| `dev.cubism.client.gui` | The Customize screen |
+| `dev.cubism.client.gui` | The Solar System and Customize screens |
 | `dev.cubism.client.compat` | Support for other mods, one package for each mod id |
 | `dev.cubism.debug`, `dev.cubism.client.debug` | Debug commands and load traces |
 

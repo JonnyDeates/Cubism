@@ -9,8 +9,8 @@ import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.cubism.time.CubeTime;
 import dev.cubism.time.CubeTimeLevel;
-import dev.cubism.client.SeamClient;
 import dev.cubism.cube.SeamLayout;
+import dev.cubism.system.SolarSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -24,15 +24,21 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3d;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector2f;
 import org.joml.Vector2fc;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.joml.Vector4f;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * The air of the cube: a shell around the rounded cube, thick at the ground and thin at the build limit. The shader
@@ -500,6 +506,63 @@ public final class CubeSky {
 		planetSkyEnd = Minecraft.getInstance().gameRenderer.getRenderDistance();
 		// From orbit the moon is lit by the sun whatever the local time under the camera is.
 		moonBrightness = Mth.lerp(orbit, 1.0F - 0.85F * Mth.clamp(daylight, 0.0F, 1.0F), 1.0F);
+		extractOtherPlanets(level, new Vector3d(cubeX, cubeY, cubeZ), ticks);
+	}
+
+	/**
+	 * A planet to draw in the sky: its mesh, the frame that turns the camera face frame into its cube frame with the
+	 * camera in that frame, and its {@code CubeParams}.
+	 */
+	private record SkyPlanet(PlanetView.Mesh mesh, Matrix4f frame, Vector4f params, double distance) {}
+
+	/** The least half width of another planet in the sky, in radians: about a third of a degree. */
+	private static final double MIN_PLANET_ANGLE = 0.006;
+
+	/** The other planets of the solar system, where the system puts them for the camera. Render thread only. */
+	private static final List<SkyPlanet> OTHER_PLANETS = new ArrayList<>();
+
+	/**
+	 * Places the other planets of the solar system around the camera. Each one draws with the planet shader as the
+	 * planet of the camera does, in its own cube frame, and its sun is in the same direction of its frame, as
+	 * {@link SolarSystem#toCube} has it. Like the moon, they are faint on the day sky and clear at night and in space.
+	 */
+	private static void extractOtherPlanets(ClientLevel level, Vector3d camera, double ticks) {
+		OTHER_PLANETS.clear();
+		SolarSystem system = SolarSystem.client();
+		SolarSystem.Orbit here = system == null ? null : system.orbit(level.dimension());
+		if (here == null) {
+			return;
+		}
+		float cameraTicks = FRAME.m33();
+		for (SolarSystem.Orbit other : system.orbits()) {
+			if (other == here) {
+				continue;
+			}
+			PlanetView.Mesh mesh = PlanetView.mesh(other.dimension());
+			if (mesh == null) {
+				continue;
+			}
+			Vector3d at = SolarSystem.between(here, other, camera, ticks);
+			Matrix3d turn = SolarSystem.turn(here, other, ticks);
+			Matrix4f frame = new Matrix4f();
+			// Columns 0-2: the camera face frame into the cube frame of this planet, the face rotation and then the turn.
+			for (int row = 0; row < 3; row++) {
+				for (int column = 0; column < 3; column++) {
+					double value = 0.0;
+					for (int k = 0; k < 3; k++) {
+						value += turn.get(k, row) * FRAME.getRowColumn(k, column);
+					}
+					frame.setRowColumn(row, column, (float) value);
+				}
+			}
+			// A far planet draws at least this wide, as if the camera were nearer along the same line, so it shows as a
+			// bright point and not as less than a pixel.
+			double distance = at.length();
+			double shown = Math.min(distance, other.planetRadius() / MIN_PLANET_ANGLE);
+			Vector3d eye = new Vector3d(at).mul(shown / distance);
+			frame.setColumn(3, new Vector4f((float) eye.x, (float) eye.y, (float) eye.z, cameraTicks));
+			OTHER_PLANETS.add(new SkyPlanet(mesh, frame, new Vector4f(other.planetRadius(), starMax, moonBrightness, planetSkyEnd), distance));
+		}
 	}
 
 	private static void setUniforms(ShaderInstance shader) {
@@ -556,20 +619,47 @@ public final class CubeSky {
 		return true;
 	}
 
-	/** Draws the coarse planet over the sun and the moon, when the camera is in orbit. */
+	/**
+	 * Draws the other planets of the solar system, and the coarse planet of the camera when the camera is in orbit, over
+	 * the sun and the moon. The pass has no depth, so the planets draw from the farthest to the nearest.
+	 */
 	public static void renderPlanet(Matrix4f modelView, Matrix4f projection) {
 		ShaderInstance shader = planetShader;
-		SeamLayout layout = SeamClient.layout;
-		if (orbit <= 0.0F || shader == null || layout == null || !PlanetView.ready()) {
+		if (shader == null) {
 			return;
 		}
+		List<SkyPlanet> planets = new ArrayList<>(OTHER_PLANETS);
+		PlanetView.Mesh own = orbit > 0.0F ? PlanetView.mesh() : null;
+		if (own != null) {
+			Vector3f camera = FRAME.getTranslation(new Vector3f());
+			planets.add(new SkyPlanet(own, new Matrix4f(FRAME), new Vector4f(radius, starMax, orbit, planetSkyEnd), camera.length()));
+		}
+		if (planets.isEmpty()) {
+			return;
+		}
+		planets.sort(Comparator.comparingDouble(SkyPlanet::distance).reversed());
 		float[] color = RenderSystem.getShaderColor().clone();
 		RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
-		setUniforms(shader);
+		for (SkyPlanet planet : planets) {
+			drawPlanet(shader, planet, modelView, projection);
+		}
+		VertexBuffer.unbind();
+		// The sun and the moon of vanilla draw added to the sky.
+		RenderSystem.blendFuncSeparate(
+			GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO
+		);
+		RenderSystem.setShaderColor(color[0], color[1], color[2], color[3]);
+	}
+
+	private static void drawPlanet(ShaderInstance shader, SkyPlanet planet, Matrix4f modelView, Matrix4f projection) {
+		shader.safeGetUniform("CubeFrame").set(planet.frame());
+		shader.safeGetUniform("CubeParams").set(planet.params().x, planet.params().y, planet.params().z, planet.params().w);
+		shader.safeGetUniform("SunDirection").set(SUN.x, SUN.y, SUN.z);
 		// The pass has no depth, so the faces draw from the farthest to the nearest.
-		Vector3f camera = FRAME.getTranslation(new Vector3f());
+		SeamLayout layout = planet.mesh().layout;
+		Vector3f camera = planet.frame().getTranslation(new Vector3f());
 		Integer[] order = new Integer[SeamLayout.FACES.length];
 		double[] distance = new double[order.length];
 		for (int face = 0; face < order.length; face++) {
@@ -582,18 +672,12 @@ public final class CubeSky {
 		}
 		java.util.Arrays.sort(order, (a, b) -> Double.compare(distance[b], distance[a]));
 		for (int face : order) {
-			VertexBuffer mesh = PlanetView.mesh(face);
+			VertexBuffer mesh = planet.mesh().face(face);
 			if (mesh != null) {
 				mesh.bind();
 				mesh.drawWithShader(modelView, projection, shader);
 			}
 		}
-		VertexBuffer.unbind();
-		// The sun and the moon of vanilla draw added to the sky.
-		RenderSystem.blendFuncSeparate(
-			GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO
-		);
-		RenderSystem.setShaderColor(color[0], color[1], color[2], color[3]);
 	}
 
 	/** A box around the camera. The shader turns each pixel of it into a view ray. */
