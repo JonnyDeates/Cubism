@@ -524,6 +524,8 @@ public final class CubeSky {
 			vertices = buildBox();
 			box = vertices;
 		}
+		// The camera is inside the box, so the faces it sees turn their backs to it.
+		RenderSystem.disableCull();
 		float fogStart = RenderSystem.getShaderFogStart();
 		// Space and the stars are past the air, which brings the fog of the sky.
 		RenderSystem.setShaderFogStart(Float.MAX_VALUE);
@@ -550,6 +552,7 @@ public final class CubeSky {
 		vertices.drawWithShader(modelView, projection, shader);
 		VertexBuffer.unbind();
 		RenderSystem.defaultBlendFunc();
+		RenderSystem.enableCull();
 		return true;
 	}
 
