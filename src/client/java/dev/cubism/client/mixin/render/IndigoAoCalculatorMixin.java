@@ -16,9 +16,11 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class IndigoAoCalculatorMixin {
 	@Shadow @Final protected BlockRenderInfo blockInfo;
 
+	// computeFace has an overload without the shade read. The descriptor names a Minecraft class, so it is remapped.
 	@WrapOperation(
-		method = "computeFace",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/BlockAndTintGetter;getShade(Lnet/minecraft/core/Direction;Z)F", remap = true)
+		method = "computeFace(Lnet/fabricmc/fabric/impl/client/indigo/renderer/aocalc/AoFaceData;Lnet/minecraft/core/Direction;ZZ)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/BlockAndTintGetter;getShade(Lnet/minecraft/core/Direction;Z)F"),
+		remap = true
 	)
 	private float cubism$shadeOverEdge(BlockAndTintGetter level, Direction direction, boolean shade, Operation<Float> original) {
 		return CubeShade.at(original.call(level, direction, shade), level, direction, shade, this.blockInfo.blockPos);
