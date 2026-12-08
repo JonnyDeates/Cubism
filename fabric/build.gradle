@@ -33,26 +33,28 @@ loom {
 	}
 }
 
-// The common code compiles into this jar, so that Loom remaps its mixins with the rest. The split source sets keep
-// the server code of common away from the client classes here too.
-def common = rootProject.file('common/src')
+// The common code and the support for other mods (compat) compile into this jar, so that Loom remaps their mixins
+// with the rest. The split source sets keep the server code of common away from the client classes here too.
+def shared = [rootProject.file('common/src'), rootProject.file('compat/src')]
 tasks.named('compileJava', JavaCompile) {
-	source(new File(common, 'main/java'))
+	shared.each { source(new File(it, 'main/java')) }
 }
 tasks.named('compileClientJava', JavaCompile) {
-	source(new File(common, 'client/java'))
+	shared.each { source(new File(it, 'client/java')) }
 }
 tasks.named('processResources', ProcessResources) {
-	from(new File(common, 'main/resources'))
+	shared.each { from(new File(it, 'main/resources')) }
 }
 tasks.named('processClientResources', ProcessResources) {
-	from(new File(common, 'client/resources'))
+	shared.each { from(new File(it, 'client/resources')) }
 }
 tasks.named('sourcesJar', Jar) {
-	from(new File(common, 'main/java'))
-	from(new File(common, 'client/java'))
-	from(new File(common, 'main/resources'))
-	from(new File(common, 'client/resources'))
+	shared.each {
+		from(new File(it, 'main/java'))
+		from(new File(it, 'client/java'))
+		from(new File(it, 'main/resources'))
+		from(new File(it, 'client/resources'))
+	}
 }
 
 dependencies {

@@ -1,6 +1,5 @@
-package dev.cubism.fabric.client;
+package dev.cubism.client.compat;
 
-import dev.cubism.client.compat.CompatLinks;
 import dev.cubism.client.compat.entityculling.EntityCullingLink;
 import dev.cubism.client.compat.iris.CubeShaderPatch;
 import dev.cubism.client.compat.sodium.SeamFaces;
@@ -8,7 +7,8 @@ import dev.cubism.client.compat.sodium.SodiumLink;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 
-public final class FabricCompatLinks implements CompatLinks {
+/** Each loader compiles this with the integrations against its own builds of the mods. */
+public final class LoadedCompatLinks implements CompatLinks {
 	@Override
 	public int sodiumCurrentFace() {
 		return SeamFaces.currentFace();

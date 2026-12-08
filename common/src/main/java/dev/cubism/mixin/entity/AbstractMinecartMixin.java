@@ -1,6 +1,5 @@
 package dev.cubism.mixin.entity;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.cubism.cube.SeamLayout;
 import dev.cubism.gravity.GravityMotion;
 import dev.cubism.seam.SeamCrossing;
@@ -18,7 +17,9 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -38,14 +39,20 @@ public abstract class AbstractMinecartMixin extends Entity {
 		super(type, level);
 	}
 
-	/** Track speed limits must not clip a free body's sideways orbital velocity in vacuum. */
-	@ModifyExpressionValue(method = "comeOffTrack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/vehicle/AbstractMinecart;getMaxSpeed()D"))
+	/**
+	 * Track speed limits must not clip a free body's sideways orbital velocity in vacuum. The limit is the first local,
+	 * as NeoForge reads it off the ground from its own getter and not from getMaxSpeed.
+	 */
+	@ModifyVariable(method = "comeOffTrack", at = @At("STORE"), ordinal = 0)
 	private double cubism$vacuumSpeed(double speed) {
 		return !this.onGround() && GravityMotion.airDensity(this) == 0.0 ? Double.MAX_VALUE : speed;
 	}
 
-	/** The air drag off the rails fades in vacuum, as for items and projectiles (AirDragMixin). */
-	@ModifyConstant(method = "comeOffTrack", constant = @Constant(doubleValue = 0.95))
+	/**
+	 * The air drag off the rails fades in vacuum, as for items and projectiles (AirDragMixin). The second scale is the
+	 * drag: NeoForge reads it from a getter, so it is not a constant there.
+	 */
+	@ModifyArg(method = "comeOffTrack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;scale(D)Lnet/minecraft/world/phys/Vec3;", ordinal = 1))
 	private double cubism$atmosphericDrag(double drag) {
 		return GravityMotion.airDrag(this, drag);
 	}
@@ -82,7 +89,9 @@ public abstract class AbstractMinecartMixin extends Entity {
 		}
 	}
 
-	@ModifyConstant(method = "moveAlongTrack", require = 1, constant = @Constant(doubleValue = SLIDE_SPEED))
+	// The slide speed is the fourth double local, after the position. NeoForge reads it from a getter, so it is not a
+	// constant there. The store in water scales a zero and stays zero.
+	@ModifyVariable(method = "moveAlongTrack", at = @At("STORE"), ordinal = 3)
 	private double cubism$noStraightSlide(double slideSpeed) {
 		return this.cubism$railGravity() != null ? 0.0 : slideSpeed;
 	}

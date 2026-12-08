@@ -5,7 +5,8 @@ import net.minecraft.world.entity.Entity;
 
 /**
  * The calls of the common client code into the integrations with other mods. The integrations compile against the jars
- * of one loader, so they live with the loader code. Call each method only when its mod is loaded, see
+ * of each loader, so they are in {@code compat/}, which each loader compiles apart from common. Call each method only
+ * when its mod is loaded, see
  * {@link dev.cubism.client.SeamClient}.
  */
 public interface CompatLinks {

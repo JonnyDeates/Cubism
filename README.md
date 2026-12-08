@@ -22,10 +22,9 @@ Check out our [wiki](https://github.com/CoolpickB/Cubism/wiki)!
 
 ## Requirements
 
-- Minecraft 26.3
-- Fabric Loader 0.20.1 or later
-- Fabric API
-- Java 25
+- Minecraft 1.21.1
+- Fabric Loader 0.20.1 or later with Fabric API, or NeoForge 21.1.268 or later
+- Java 21
 
 To play, select the **Cubism** world type when you create a world. The mod must be on the server and on each client.
 
@@ -55,7 +54,7 @@ To write the load timeline on a dedicated server, start the server with `-Dcubis
 2. Clone this repository.
 3. Run `./gradlew build`.
 
-The Fabric jar is in `fabric/build/libs`. To build one loader, run `./gradlew :fabric:build` or `./gradlew :neoforge:build`. The NeoForge jar does not work yet.
+The Fabric jar is in `fabric/build/libs` and the NeoForge jar in `neoforge/build/libs`. To build one loader, run `./gradlew :fabric:build` or `./gradlew :neoforge:build`.
 
 If Gradle does not find Java 21, add its path to `~/.gradle/gradle.properties`:
 

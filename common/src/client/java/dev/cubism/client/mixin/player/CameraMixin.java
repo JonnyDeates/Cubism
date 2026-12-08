@@ -88,8 +88,9 @@ public abstract class CameraMixin implements CameraEye {
 	@Unique private static final double EYE_EASE_OUT = 0.15;
 	@Unique private Entity cubism$eyeEntity;
 
-	// After the entity is set, before the first rotation.
-	@Inject(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 0))
+	// After the entity is set, before the first rotation. The look read for that rotation marks the point, as NeoForge
+	// turns the call into setRotation(FFF) after an event.
+	@Inject(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewYRot(F)F", ordinal = 0))
 	private void cubism$updateFrameRotation(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partialTicks, CallbackInfo ci) {
 		float now = this.entity.tickCount + partialTicks;
 		this.cubism$view = CubeFlight.viewFrame(this.entity, partialTicks);
@@ -272,8 +273,10 @@ public abstract class CameraMixin implements CameraEye {
 		return Math.abs(q.x) > 1.0E-6F || Math.abs(q.y) > 1.0E-6F || Math.abs(q.z) > 1.0E-6F;
 	}
 
-	@Inject(method = "setRotation", at = @At("TAIL"))
-	private void cubism$applyFrameRotation(float yRot, float xRot, CallbackInfo ci) {
+	// NeoForge adds setRotation(FFF) with the roll, which the old one calls. Only the overload that builds the rotation
+	// gets it, so that the frame is not applied twice. The vectors that follow are built again from the turned rotation.
+	@Inject(method = "setRotation*", at = @At(value = "INVOKE", target = "Lorg/joml/Quaternionf;rotationYXZ(FFF)Lorg/joml/Quaternionf;", shift = At.Shift.AFTER))
+	private void cubism$applyFrameRotation(CallbackInfo ci) {
 		if (this.cubism$isTurned()) {
 			this.rotation.premul(this.cubism$frameRotation).normalize();
 			FORWARDS.rotate(this.rotation, this.forwards);

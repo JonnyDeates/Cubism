@@ -2,14 +2,16 @@ package dev.cubism.neoforge.client;
 
 import dev.cubism.client.platform.ClientPlatform;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class NeoForgeClientPlatform implements ClientPlatform {
+	// The server names its channels when the connection starts. A server without the mod names none of these.
 	@Override
 	public boolean canSendToServer(CustomPacketPayload.Type<?> type) {
-		// TODO(neoforge): check that this is false on a server without the mod.
-		return Minecraft.getInstance().getConnection() != null && Minecraft.getInstance().getConnection().hasChannel(type);
+		ClientPacketListener connection = Minecraft.getInstance().getConnection();
+		return connection != null && connection.hasChannel(type);
 	}
 
 	@Override

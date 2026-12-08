@@ -12,21 +12,53 @@ authors = "Coolpick"
 displayURL = "https://www.curseforge.com/minecraft/mc-mods/cubism"
 logoFile = "assets/cubism/icon.png"
 
-# TODO(neoforge): the Fabric build turns off some Lithium options in fabric.mod.json (custom.lithium:options). Find how
-# Lithium for NeoForge reads them from a mod, and set them here.
+# Lithium for NeoForge reads this table of each mod file, as Lithium for Fabric reads custom.lithium:options of
+# fabric.mod.json.
+["lithium:options"]
+"mixin.entity.collisions.movement" = false
+"mixin.entity.collisions.intersection" = false
+"mixin.minimal_nonvanilla.collisions.empty_space" = false
+"mixin.experimental.entity.block_caching.block_support" = false
+"mixin.block.hopper" = false
+"mixin.block.redstone_wire" = false
+"mixin.util.inventory_comparator_tracking" = false
 
-# The mixins of the common code. TODO(neoforge): the configs of the integrations with other mods are in the Fabric
-# project, and their plugin reads the Fabric mod list.
 [[mixins]]
 config = "cubism.mixins.json"
 
 [[mixins]]
 config = "cubism.client.mixins.json"
 
+# The common mixins whose target NeoForge changes too much for one injection point on both loaders.
+[[mixins]]
+config = "cubism.neoforge.mixins.json"
+
+# The mixins of the support for other mods. Their plugin applies each config only when its mod is loaded.
+[[mixins]]
+config = "cubism.compat.lithostitched.mixins.json"
+
+[[mixins]]
+config = "cubism.compat.chunky.mixins.json"
+
+[[mixins]]
+config = "cubism.compat.sodium.mixins.json"
+
+[[mixins]]
+config = "cubism.compat.iris.mixins.json"
+
+[[mixins]]
+config = "cubism.compat.entityculling.mixins.json"
+
+[[mixins]]
+config = "cubism.compat.xaerominimap.mixins.json"
+
+[[mixins]]
+config = "cubism.compat.xaeroworldmap.mixins.json"
+
 [[dependencies.cubism]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.1,)"
+versionRange = "[21.1.268,)"
 ordering = "NONE"
 side = "BOTH"
 

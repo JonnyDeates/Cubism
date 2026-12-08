@@ -6,6 +6,20 @@ base {
 	archivesName = 'cubism-neoforge'
 }
 
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter {
+			includeGroup "maven.modrinth"
+		}
+	}
+}
+
 neoForge {
 	version = project.neoforge_version
 
@@ -25,15 +39,20 @@ neoForge {
 	}
 }
 
-// The common code compiles into this jar, as in the Fabric build. NeoForge has one source set for both sides.
-def common = rootProject.file('common/src')
+// The common code and the support for other mods (compat) compile into this jar, as in the Fabric build. NeoForge
+// has one source set for both sides.
+def shared = [rootProject.file('common/src'), rootProject.file('compat/src')]
 tasks.named('compileJava', JavaCompile) {
-	source(new File(common, 'main/java'))
-	source(new File(common, 'client/java'))
+	shared.each {
+		source(new File(it, 'main/java'))
+		source(new File(it, 'client/java'))
+	}
 }
 tasks.named('processResources', ProcessResources) {
-	from(new File(common, 'main/resources'))
-	from(new File(common, 'client/resources'))
+	shared.each {
+		from(new File(it, 'main/resources'))
+		from(new File(it, 'client/resources'))
+	}
 
 	def version = project.version
 	inputs.property "version", version
@@ -42,8 +61,37 @@ tasks.named('processResources', ProcessResources) {
 	}
 }
 tasks.named('sourcesJar', Jar) {
-	from(new File(common, 'main/java'))
-	from(new File(common, 'client/java'))
-	from(new File(common, 'main/resources'))
-	from(new File(common, 'client/resources'))
+	shared.each {
+		from(new File(it, 'main/java'))
+		from(new File(it, 'client/java'))
+		from(new File(it, 'main/resources'))
+		from(new File(it, 'client/resources'))
+	}
+}
+
+// Sodium for NeoForge keeps its classes in a jar inside its jar, which the compiler does not read. This takes it out.
+configurations {
+	nestedModJars {
+		transitive = false
+	}
+}
+def unpackNestedModJars = tasks.register('unpackNestedModJars', Sync) {
+	def jars = configurations.nestedModJars
+	from({ jars.collect { zipTree(it) } }) {
+		include 'META-INF/jarjar/*-mod.jar'
+		eachFile { it.path = it.name }
+	}
+	includeEmptyDirs = false
+	into(layout.buildDirectory.dir('nestedModJars'))
+}
+
+dependencies {
+	// Compiled against only. The mod works without them, and their mixins apply only when they are loaded.
+	nestedModJars "maven.modrinth:sodium:${project.sodium_neoforge_version}"
+	compileOnly files(unpackNestedModJars).asFileTree
+	compileOnly "maven.modrinth:iris:${project.iris_neoforge_version}"
+	compileOnly "maven.modrinth:lithostitched:${project.lithostitched_neoforge_version}"
+	compileOnly "maven.modrinth:chunky:${project.chunky_neoforge_version}"
+	compileOnly "maven.modrinth:entityculling:${project.entityculling_neoforge_version}"
+	compileOnly "maven.modrinth:xaeros-minimap:${project.xaerominimap_neoforge_version}"
 }

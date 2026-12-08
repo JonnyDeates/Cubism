@@ -2,6 +2,7 @@ package dev.cubism.client.mixin.gui;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.cubism.CubismMod;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -15,9 +16,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import org.jetbrains.annotations.Nullable;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -30,8 +29,6 @@ public abstract class WorldTabMixin extends GridLayoutTab {
 	/** The row spacing of the World tab. */
 	@Unique private static final int ROW_SPACING = 8;
 
-	// The outer instance has no Mojang name, so it keeps its intermediary name in 1.21.1.
-	@Shadow @Final CreateWorldScreen field_42182;
 	@Unique private @Nullable Layout cubism$seedRow;
 	@Unique private boolean cubism$seedHidden;
 	@Unique private @Nullable ScreenRectangle cubism$rectangle;
@@ -40,11 +37,15 @@ public abstract class WorldTabMixin extends GridLayoutTab {
 		super(title);
 	}
 
+	// The screen comes from the constructor: the field of the outer instance has no Mojang name, so its name differs
+	// between the loaders (field_42182 on Fabric, this$0 on NeoForge).
 	@WrapOperation(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/layouts/CommonLayouts;labeledElement(Lnet/minecraft/client/gui/Font;Lnet/minecraft/client/gui/layouts/LayoutElement;Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/gui/layouts/Layout;"))
-	private Layout cubism$hideSeedForCube(Font font, LayoutElement element, Component label, Operation<Layout> original) {
+	private Layout cubism$hideSeedForCube(
+		Font font, LayoutElement element, Component label, Operation<Layout> original, @Local(argsOnly = true) CreateWorldScreen screen
+	) {
 		Layout seedRow = original.call(font, element, label);
 		this.cubism$seedRow = seedRow;
-		this.field_42182.getUiState().addListener(data -> {
+		screen.getUiState().addListener(data -> {
 			Holder<WorldPreset> preset = data.getWorldType().preset();
 			boolean visible = preset == null || !preset.is(CubismMod.CUBE_PRESET);
 			seedRow.visitWidgets(widget -> {

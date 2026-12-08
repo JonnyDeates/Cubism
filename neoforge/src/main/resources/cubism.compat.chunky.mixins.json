@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "dev.cubism.compat.chunky.mixin",
+	"plugin": "dev.cubism.compat.CompatMixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"NeoForgeWorldMixin",
+		"SelectionBuilderMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

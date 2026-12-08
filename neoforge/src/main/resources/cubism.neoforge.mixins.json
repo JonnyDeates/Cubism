@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "dev.cubism.neoforge.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"gravity.InvertedFluidSwimMixin"
+	],
+	"client": [
+		"gravity.InvertedLocalPlayerSwimMixin",
+		"player.PlayerSwimPitchMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

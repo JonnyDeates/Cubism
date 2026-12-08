@@ -19,8 +19,11 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Mixin(Entity.class)
 public abstract class EntityFluidInteractionMixin {
+	// NeoForge moves the test of vanilla's method into an overload without arguments, which the vanilla one calls.
 	@WrapOperation(
-		method = "updateFluidHeightAndDoFluidPushing",
+		method = {
+			"updateFluidHeightAndDoFluidPushing(Lnet/minecraft/tags/TagKey;D)Z", "updateFluidHeightAndDoFluidPushing()V"
+		},
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;touchingUnloadedChunk()Z")
 	)
 	private boolean cubism$skipChunkNotReady(Entity entity, Operation<Boolean> original) {
